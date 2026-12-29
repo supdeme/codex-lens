@@ -100,9 +100,10 @@ final class RemoteNotifier {
             "device_key": key,
             "title": title,
             "body": body,
-            "sound": "bell",
+            "sound": "alarm",
             "group": "Codex Lens",
-            "badge": 1
+            "badge": 1,
+            "level": "timeSensitive"
         ]
         request.httpBody = try JSONSerialization.data(withJSONObject: payload)
         return request

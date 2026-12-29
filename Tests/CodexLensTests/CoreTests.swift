@@ -77,6 +77,7 @@ final class CoreTests: XCTestCase {
         let json = try XCTUnwrap(JSONSerialization.jsonObject(with: XCTUnwrap(req.httpBody)) as? [String: Any])
         XCTAssertEqual(json["device_key"] as? String, "abc123")
         XCTAssertEqual(json["title"] as? String, "Codex 回答已完成")
+        XCTAssertEqual(json["level"] as? String, "timeSensitive")
     }
 
     func testNtfyRequestUsesHeadersAndToken() throws {

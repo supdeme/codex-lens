@@ -2,7 +2,7 @@
 
 > 给 Codex Mac 客户端用的轻量伴随应用：把本轮实时用时、每条回答的估算费用与 token，贴在原生界面旁边；回答结束后还可以响铃、弹窗，或把提醒推送到 iPhone 与 Apple Watch。
 
-**状态：`v0.1.1` Mac 预览版。** 仓库同时包含一个官方格式的 Codex 插件入口（`plugin/codex-lens`）和真正负责界面叠加的 Mac 原生伴随程序。它是非官方、开源、本地优先的实验项目，没有修改 Codex 应用包或其签名。
+**状态：`v0.1.2` Mac 预览版。** 仓库同时包含一个官方格式的 Codex 插件入口（`plugin/codex-lens`）和真正负责界面叠加的 Mac 原生伴随程序。它是非官方、开源、本地优先的实验项目，没有修改 Codex 应用包或其签名。
 
 ![实时用时与费用标注概念图](docs/assets/timer-running.png)
 
@@ -23,7 +23,7 @@
 
 ### 直接下载
 
-从本仓库的 Releases 下载 `Codex-Lens-0.1.1-macOS-universal.zip`，解压后把 `Codex Lens.app` 放进“应用程序”。
+从本仓库的 Releases 下载 `Codex-Lens-0.1.2-macOS-universal.zip`，解压后把 `Codex Lens.app` 放进“应用程序”。
 
 这是 **ad-hoc 签名、尚未经过 Apple 公证的预览包**。如果 macOS 第一次阻止打开，可在 Finder 中对应用点右键 →“打开”；或者在确认来源是本仓库后，仅对这个应用移除下载隔离标记：
 
@@ -81,6 +81,8 @@ Bark 地址会存进 macOS 钥匙串。Codex Lens 只在这一个开关打开且
 - Mac 休眠、断网，或 Bark / ntfy 服务不可达。
 
 也可以选 **ntfy**：在手机安装 ntfy App，订阅一个别人猜不到的 Topic，把完整 Topic 地址填入设置。若启用了访问令牌，令牌同样只保存在钥匙串。
+
+完整的逐步操作、Apple Watch 设置、测试结果解释和故障排查见：[手机与 Apple Watch 推送教程](docs/手机与AppleWatch推送教程.md)。
 
 ### 推送会包含什么
 
