@@ -81,6 +81,10 @@ enum LensFormat {
         return String(format: "%02d:%02d", minutes, secs)
     }
 
+    static func completedTurn(cost: Double, tokens: Int) -> String {
+        "上一轮 \(self.cost(cost)) · \(compactTokens(tokens)) tokens"
+    }
+
     static func durationCN(_ milliseconds: Int) -> String {
         let seconds = max(0, Int((Double(milliseconds) / 1000).rounded()))
         if seconds < 60 { return "\(seconds)秒" }

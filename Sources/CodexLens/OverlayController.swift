@@ -87,7 +87,7 @@ final class OverlayController {
                 // Window-fixed mode is intentionally independent of every transient status
                 // element. Put it in the title-bar gap left of today's estimate; long status
                 // messages such as web-search progress can span the whole activity row.
-                baseX = snapshot.window.maxX - 390
+                baseX = snapshot.window.maxX - 500
                 baseY = snapshot.window.y + 10
             } else if let status, settings.timerPlacement == "below" {
                 baseX = status.x + 24
@@ -106,6 +106,22 @@ final class OverlayController {
                 width: size.width,
                 height: size.height
             )
+            timerPanel.relativeAX = CGPoint(x: rect.minX - snapshot.window.x, y: rect.minY - snapshot.window.y)
+            timerPanel.set(text, size: size, axRect: rect, screenMaxY: screenMaxY)
+        } else if thread?.activeTurn == nil, settings.completedBadgesEnabled,
+                  let turn = thread?.completedTurns.last, turn.costCNY > 0 || turn.usage.total > 0 {
+            // The native transcript virtualizes long conversations, so footer anchors are not
+            // guaranteed to exist. Keep a guaranteed, window-fixed end-of-turn receipt instead:
+            // it appears when the turn finishes and remains until the next turn begins.
+            let text = NSMutableAttributedString(
+                string: "上一轮 ",
+                attributes: [.font: NSFont.systemFont(ofSize: 11, weight: .regular), .foregroundColor: quiet.withAlphaComponent(0.72)]
+            )
+            text.append(NSAttributedString(string: LensFormat.cost(turn.costCNY), attributes: [.font: NSFont.monospacedDigitSystemFont(ofSize: 11.5, weight: .medium), .foregroundColor: green]))
+            text.append(NSAttributedString(string: "  ·  ", attributes: [.font: NSFont.systemFont(ofSize: 10), .foregroundColor: separator]))
+            text.append(NSAttributedString(string: LensFormat.compactTokens(turn.usage.total) + " tokens", attributes: [.font: NSFont.monospacedDigitSystemFont(ofSize: 11, weight: .regular), .foregroundColor: blue]))
+            let size = NSSize(width: ceil(text.size().width) + 30, height: 22)
+            let rect = NSRect(x: snapshot.window.maxX - 500 + CGFloat(settings.timerOffsetX), y: snapshot.window.y + 10 + CGFloat(settings.timerOffsetY), width: size.width, height: size.height)
             timerPanel.relativeAX = CGPoint(x: rect.minX - snapshot.window.x, y: rect.minY - snapshot.window.y)
             timerPanel.set(text, size: size, axRect: rect, screenMaxY: screenMaxY)
         } else {

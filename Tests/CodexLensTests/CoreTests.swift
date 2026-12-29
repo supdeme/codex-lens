@@ -30,6 +30,13 @@ final class CoreTests: XCTestCase {
         XCTAssertEqual(LensFormat.elapsed(3661), "1:01:01")
     }
 
+    func testCompletedTurnSummaryAlwaysIncludesPriceAndTokens() {
+        XCTAssertEqual(
+            LensFormat.completedTurn(cost: 0.0824, tokens: 12_436),
+            "上一轮 ¥0.0824 · 12.4K tokens"
+        )
+    }
+
     func testSessionMonitorReadsHistoryAndEmitsOnlyNewCompletions() throws {
         let fm = FileManager.default
         let root = fm.temporaryDirectory.appendingPathComponent("codex-lens-tests-\(UUID().uuidString)", isDirectory: true)
