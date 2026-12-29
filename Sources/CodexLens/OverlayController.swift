@@ -1,0 +1,139 @@
+import AppKit
+
+private final class OverlayTextPanel: NSPanel {
+    let label = NSTextField(labelWithAttributedString: NSAttributedString(string: ""))
+
+    init() {
+        super.init(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        isOpaque = false
+        backgroundColor = .clear
+        hasShadow = false
+        ignoresMouseEvents = true
+        hidesOnDeactivate = false
+        isReleasedWhenClosed = false
+        level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.statusWindow)) + 2)
+        collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle]
+        label.lineBreakMode = .byClipping
+        label.maximumNumberOfLines = 1
+        label.drawsBackground = false
+        label.isBordered = false
+        label.isEditable = false
+        label.isSelectable = false
+        label.isHidden = false
+        contentView = label
+    }
+
+    override var canBecomeKey: Bool { false }
+    override var canBecomeMain: Bool { false }
+
+    func set(_ text: NSAttributedString, size: NSSize, axRect: NSRect, screenMaxY: CGFloat) {
+        let origin = NSPoint(x: axRect.minX, y: screenMaxY - axRect.maxY)
+        label.attributedStringValue = text
+        label.frame = NSRect(origin: .zero, size: size)
+        setFrame(NSRect(origin: origin, size: size), display: true)
+        orderFrontRegardless()
+    }
+}
+
+final class OverlayController {
+    private let timerPanel = OverlayTextPanel()
+    private let hudPanel = OverlayTextPanel()
+    private var badgePanels: [String: OverlayTextPanel] = [:]
+    private var visibleBadgeIDs = Set<String>()
+    private let green = NSColor(srgbRed: 0.55, green: 0.82, blue: 0.70, alpha: 0.95)
+    private let blue = NSColor(srgbRed: 0.58, green: 0.68, blue: 0.79, alpha: 0.92)
+    private let quiet = NSColor(srgbRed: 0.48, green: 0.54, blue: 0.51, alpha: 0.92)
+    private let separator = NSColor(srgbRed: 0.31, green: 0.36, blue: 0.34, alpha: 0.86)
+
+    func update(snapshot: AXSnapshot?, thread: SessionMonitor.ThreadState?, totals: MoneyTotals, settings: AppSettings, codexIsFrontmost: Bool) {
+        guard settings.overlaysEnabled, codexIsFrontmost, let snapshot, let screen = NSScreen.screens.first else {
+            hideAll()
+            return
+        }
+        let screenMaxY = screen.frame.maxY
+
+        // Live elapsed timer, drawn as quiet metadata immediately after the native status.
+        if settings.liveTimerEnabled, let status = snapshot.liveStatus, let turn = thread?.activeTurn, let started = turn.startedAt {
+            let seconds = Int(Date().timeIntervalSince(started))
+            let text = NSMutableAttributedString(
+                string: "已用时 ",
+                attributes: [.font: NSFont.systemFont(ofSize: 11, weight: .regular), .foregroundColor: quiet.withAlphaComponent(0.72)]
+            )
+            text.append(NSAttributedString(
+                string: LensFormat.elapsed(seconds),
+                attributes: [.font: NSFont.monospacedDigitSystemFont(ofSize: 11, weight: .medium), .foregroundColor: NSColor(srgbRed: 0.56, green: 0.62, blue: 0.59, alpha: 0.90)]
+            ))
+            let size = NSSize(width: ceil(text.size().width) + 2, height: 18)
+            let rect = NSRect(x: status.maxX + 8, y: status.midY - 9, width: size.width, height: size.height)
+            timerPanel.set(text, size: size, axRect: rect, screenMaxY: screenMaxY)
+        } else {
+            timerPanel.orderOut(nil)
+        }
+
+        // Completed-response badges, fitted after the native timestamp.
+        visibleBadgeIDs.removeAll(keepingCapacity: true)
+        if settings.completedBadgesEnabled, let thread {
+            let completed = thread.completedTurns
+            var used = Set<String>()
+            var lastIndex = -1
+            for footer in snapshot.footers {
+                let candidates = completed.enumerated().filter { index, turn in
+                    guard !used.contains(turn.id), let end = turn.completedAt else { return false }
+                    return LensFormat.clock(end) == footer.time
+                }
+                let picked = candidates.first(where: { $0.offset > lastIndex }) ?? candidates.first
+                guard let picked else { continue }
+                let turn = picked.element
+                used.insert(turn.id)
+                lastIndex = picked.offset
+                visibleBadgeIDs.insert(turn.id)
+                let panel = badgePanels[turn.id] ?? {
+                    let p = OverlayTextPanel()
+                    badgePanels[turn.id] = p
+                    return p
+                }()
+                let text = badgeText(cost: turn.costCNY, tokens: turn.usage.total)
+                let size = NSSize(width: ceil(text.size().width) + 2, height: 18)
+                let rect = NSRect(x: footer.afterTimeX + 10, y: footer.midY - 9, width: size.width, height: size.height)
+                panel.set(text, size: size, axRect: rect, screenMaxY: screenMaxY)
+            }
+        }
+        for (id, panel) in badgePanels where !visibleBadgeIDs.contains(id) {
+            panel.orderOut(nil)
+        }
+
+        // A quiet account strip in the otherwise empty right side of the toolbar.
+        if settings.hudEnabled {
+            let text = hudText(totals)
+            let size = NSSize(width: ceil(text.size().width) + 4, height: 20)
+            let rect = NSRect(x: snapshot.window.maxX - 82 - size.width, y: snapshot.window.y + 10, width: size.width, height: size.height)
+            hudPanel.set(text, size: size, axRect: rect, screenMaxY: screenMaxY)
+        } else {
+            hudPanel.orderOut(nil)
+        }
+    }
+
+    func hideAll() {
+        timerPanel.orderOut(nil)
+        hudPanel.orderOut(nil)
+        for panel in badgePanels.values { panel.orderOut(nil) }
+        visibleBadgeIDs.removeAll()
+    }
+
+    private func badgeText(cost: Double, tokens: Int) -> NSAttributedString {
+        let output = NSMutableAttributedString()
+        output.append(NSAttributedString(string: LensFormat.cost(cost), attributes: [.font: NSFont.monospacedDigitSystemFont(ofSize: 11.5, weight: .medium), .foregroundColor: green]))
+        output.append(NSAttributedString(string: "  ·  ", attributes: [.font: NSFont.systemFont(ofSize: 11), .foregroundColor: separator]))
+        output.append(NSAttributedString(string: LensFormat.compactTokens(tokens) + " tokens", attributes: [.font: NSFont.monospacedDigitSystemFont(ofSize: 11.25, weight: .regular), .foregroundColor: blue]))
+        return output
+    }
+
+    private func hudText(_ totals: MoneyTotals) -> NSAttributedString {
+        let output = NSMutableAttributedString()
+        output.append(NSAttributedString(string: "今日估算  ", attributes: [.font: NSFont.systemFont(ofSize: 10.5, weight: .regular), .foregroundColor: quiet.withAlphaComponent(0.75)]))
+        output.append(NSAttributedString(string: LensFormat.cost(totals.costCNY), attributes: [.font: NSFont.monospacedDigitSystemFont(ofSize: 11, weight: .medium), .foregroundColor: green]))
+        output.append(NSAttributedString(string: "  ·  ", attributes: [.font: NSFont.systemFont(ofSize: 10), .foregroundColor: separator]))
+        output.append(NSAttributedString(string: LensFormat.compactTokens(totals.tokens) + " tokens", attributes: [.font: NSFont.monospacedDigitSystemFont(ofSize: 10.75, weight: .regular), .foregroundColor: blue.withAlphaComponent(0.82)]))
+        return output
+    }
+}

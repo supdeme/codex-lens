@@ -1,0 +1,34 @@
+{
+  "name": "codex-lens",
+  "version": "0.1.0",
+  "description": "查看 Codex 本机估算费用与 token，并安装、诊断 Codex Lens Mac 伴随程序。",
+  "author": {
+    "name": "supdeme",
+    "url": "https://github.com/supdeme"
+  },
+  "homepage": "https://github.com/supdeme/codex-lens",
+  "repository": "https://github.com/supdeme/codex-lens",
+  "license": "MIT",
+  "keywords": ["cost", "tokens", "timer", "notifications", "apple-watch", "bark"],
+  "skills": "./skills/",
+  "interface": {
+    "displayName": "Codex Lens",
+    "shortDescription": "费用、用时与完成提醒",
+    "longDescription": "在对话中查询 Codex 本机估算费用和 token，并引导安装 Mac 伴随程序，以显示实时用时、每条回复费用、完成音效、系统通知及 Apple Watch 推送。",
+    "developerName": "supdeme",
+    "category": "Productivity",
+    "brandColor": "#79DCB3",
+    "brandColorDark": "#79DCB3",
+    "capabilities": ["Interactive", "Read"],
+    "composerIcon": "./.codex-plugin/assets/composer-icon.svg",
+    "logo": "./.codex-plugin/assets/logo.png",
+    "defaultPrompt": [
+      "查看 Codex Lens 今天的估算花费",
+      "检查 Codex Lens 为什么没有显示计时",
+      "帮我配置完成提醒和 Apple Watch 推送"
+    ],
+    "websiteURL": "https://github.com/supdeme/codex-lens",
+    "privacyPolicyURL": "https://github.com/supdeme/codex-lens#privacy",
+    "termsOfServiceURL": "https://github.com/supdeme/codex-lens/blob/main/LICENSE"
+  }
+}
