@@ -1,6 +1,6 @@
 # Codex Lens 开发交接
 
-> 更新时间：2026-12-29。接手时先读本文件与 README，再以最新提交、测试和已安装应用的实际行为为准。上一版交接基线为 `aacc6a7`，当前发布版本为 v0.4.3。
+> 更新时间：2026-12-29。接手时先读本文件与 README，再以最新提交、测试和已安装应用的实际行为为准。上一版交接基线为 `aacc6a7`，当前发布版本为 v0.4.4。
 
 ## 一、产品边界
 
@@ -12,7 +12,7 @@
 - 坚持 Mac 优先、本地只读日志、低资源、不改 Codex 应用包或签名。
 - 用户计划以后扩展到 Windows 等平台，但明确要求先把 Mac 体验做好；当前不要把工程时间分给其他平台。
 
-## 二、v0.4.1–v0.4.3 已完成
+## 二、v0.4.1–v0.4.4 已完成
 
 ### 冷启动与内存
 
@@ -48,6 +48,14 @@
 - 合成活动轮次下计时玻璃胶囊与今日估算胶囊分别宽 111／188 pt，固定在各自锚点，间隔清晰；合成完成态结果条宽 188 pt，`上一轮 ¥0.18 · 8.87M tokens` 完整显示且与今日估算间距约 42 pt。旧系统回退路径已通过 macOS 13 部署目标编译，尚未在旧 macOS 实机做视觉验收。
 - 安装后的 v0.4.3 普通冷启动前 5 秒累计 CPU 约 0.91 秒，两块玻璃胶囊可见时 footprint 约 41 MB，比无玻璃 headless 基线多约 3 MB；没有引入轮询或新的后台进程，旧设置与辅助功能授权保持有效。
 
+### v0.4.4 滑动玻璃与胶囊覆盖修复
+
+- 位置选择器的选中高亮改为一块共享的 `matchedGeometryEffect` 胶囊，在三个选项之间以 response 0.34、damping 0.78 的弹簧动画移动，选中文字使用明确的白色高对比。
+- 尝试过在 macOS 26 把选中指示片放进 `GlassEffectContainer` 并使用 `.glassEffect`／`.glassEffectID`；实测系统会把玻璃后代提升到按钮文字之上，导致选中文字发灰甚至不可见。定稿保留下方自绘的深青绿玻璃渐变、顶部高光、渐变描边与投影；卡片、窗口和按钮仍使用系统原生玻璃。
+- 标题栏玻璃未完全覆盖的根因已修复：旧实现把 `NSTextField` 的固有 14 pt 高度同时约束到 holder 上下边，Auto Layout 因而把真正的 `NSPanel`／`NSGlassEffectView` 压缩到 14 pt，而业务布局仍按 22 pt 计算。现在只约束 `centerY` 与左右，窗口保持完整 22 pt。
+- 实机 `CGWindowList` 复查：今日估算与上一轮结果窗口均为 `188×22`；截图见 `docs/assets/ui-glass-hud.jpg` 与 `docs/assets/ui-glass-receipt.jpg`，胶囊圆角、上下留白与文字覆盖完整。设置页最新截图为 `docs/assets/ui-glass-settings.jpg`。
+- 真实 CUA 点击“状态右侧”再回“固定位置”可正常持久化与恢复，选中辅助功能特征为 `selected`；滑杆 Increment／Decrement 仍能写回并恢复。临时偏好已清理，真实用户配置未改变。
+
 ### 插件入口
 
 `plugin/codex-lens/` 是官方格式的清单、图标与技能，用于查询本机估算、安装引导和 `--diagnose` 诊断。它 **不是** 实时窗口叠加的渲染器。
@@ -74,7 +82,7 @@
 | `Sources/CodexLensCore/Geometry.swift` | 辅助功能锚点与通知卡片共享的矩形类型 |
 | `Sources/CodexLens/AppDelegate.swift` | 菜单栏、1 秒节拍、线程选择、拖动跟随 |
 | `Sources/CodexLens/OverlayController.swift` | 固定计时、上一轮结果、今日估算、可选底栏标签 |
-| `Sources/CodexLens/LensChrome.swift` | Liquid Glass 窗口／胶囊、SwiftUI 玻璃表面与旧系统回退 |
+| `Sources/CodexLens/LensChrome.swift` | Liquid Glass 窗口／完整 22 pt 胶囊、SwiftUI 玻璃表面与旧系统回退 |
 | `Sources/CodexLens/AppSettings.swift` | 只持久化显示开关、位置和偏移 |
 | `Sources/CodexLens/SettingsWindow.swift` | 专注版设置；无提醒、推送、音频 UI |
 | `Sources/CodexLens/AXBridge.swift` | 只读辅助功能定位，供非固定位置与可选底栏使用 |

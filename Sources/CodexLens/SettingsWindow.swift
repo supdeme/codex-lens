@@ -43,6 +43,7 @@ struct LensSettingsView: View {
     @ObservedObject var status: AppStatus
     let onAccessibility: () -> Void
     let onResetAccessibility: () -> Void
+    @Namespace private var placementNamespace
 
     var body: some View {
         ZStack {
@@ -253,7 +254,10 @@ struct LensSettingsView: View {
         .overlay {
             Capsule().stroke(Color.white.opacity(0.10), lineWidth: 0.8)
         }
-        .animation(.spring(response: 0.28, dampingFraction: 0.82), value: settings.timerPlacement)
+        .animation(
+            .spring(response: 0.34, dampingFraction: 0.78, blendDuration: 0.10),
+            value: settings.timerPlacement
+        )
     }
 
     private func placementButton(_ title: String, value: String) -> some View {
@@ -266,31 +270,51 @@ struct LensSettingsView: View {
                 .frame(height: 28)
                 .background {
                     if selected {
-                        Capsule().fill(
-                            LinearGradient(
-                                colors: [Color.lensTeal.opacity(0.68), Color.lensGreen.opacity(0.34)],
-                                startPoint: .topLeading,
-                                endPoint: .bottomTrailing
-                            )
-                        )
+                        placementSelectionIndicator
+                            .matchedGeometryEffect(id: "placementSelection", in: placementNamespace)
                     }
                 }
-                .overlay {
-                    if selected {
-                        Capsule().stroke(
-                            LinearGradient(
-                                colors: [.white.opacity(0.44), .white.opacity(0.10)],
-                                startPoint: .top,
-                                endPoint: .bottom
-                            ),
-                            lineWidth: 0.8
-                        )
-                    }
-                }
-                .shadow(color: selected ? Color.lensTeal.opacity(0.32) : .clear, radius: 7, y: 2)
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+
+    @ViewBuilder
+    private var placementSelectionIndicator: some View {
+        // This is one shared view moved by matchedGeometryEffect, not two exchanging
+        // backgrounds. Keeping it as a normal background also keeps the selected label above
+        // the glass; GlassEffectContainer promotes glass descendants above sibling text.
+        Capsule()
+            .fill(
+                LinearGradient(
+                    colors: [
+                        Color(red: 0.20, green: 0.68, blue: 0.59).opacity(0.94),
+                        Color(red: 0.17, green: 0.57, blue: 0.51).opacity(0.90),
+                    ],
+                    startPoint: .topLeading,
+                    endPoint: .bottomTrailing
+                )
+            )
+            .overlay {
+                Capsule().fill(
+                    LinearGradient(
+                        colors: [.white.opacity(0.26), .clear, .black.opacity(0.10)],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )
+                )
+            }
+            .overlay {
+                Capsule().stroke(
+                    LinearGradient(
+                        colors: [.white.opacity(0.62), .white.opacity(0.12)],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    ),
+                    lineWidth: 0.9
+                )
+            }
+            .shadow(color: Color(red: 0.10, green: 0.42, blue: 0.36).opacity(0.48), radius: 8, y: 3)
     }
 
     private func offsetRow(title: String, value: Binding<Double>, range: ClosedRange<Double>) -> some View {

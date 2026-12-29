@@ -35,8 +35,10 @@ enum LensChrome {
         NSLayoutConstraint.activate([
             label.leadingAnchor.constraint(equalTo: holder.leadingAnchor, constant: 8),
             label.trailingAnchor.constraint(equalTo: holder.trailingAnchor, constant: -8),
-            label.topAnchor.constraint(equalTo: holder.topAnchor),
-            label.bottomAnchor.constraint(equalTo: holder.bottomAnchor),
+            // Do not pin the label's intrinsic 14 pt height to both vertical edges. That let
+            // Auto Layout compress the 22 pt glass panel to 14 pt, leaving the capsule visually
+            // thinner than the layout frame and clipping its Liquid Glass edge treatment.
+            label.centerYAnchor.constraint(equalTo: holder.centerYAnchor),
         ])
 
         if #available(macOS 26.0, *) {
