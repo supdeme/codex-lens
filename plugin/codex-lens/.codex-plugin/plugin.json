@@ -1,6 +1,6 @@
 {
   "name": "codex-lens",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "查看 Codex 本机估算费用、实时用时与 token，并诊断 Codex Lens Mac 伴随程序。",
   "author": {
     "name": "supdeme",

@@ -68,6 +68,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
 
+    func applicationDidBecomeActive(_ notification: Notification) { refreshPermission() }
+
     private func setupStatusItem() {
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         if let button = statusItem.button {
@@ -105,7 +107,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             return
         }
         if !status.codexRunning { status.codexRunning = true }
-        refreshPermission()
         // Whole-tree AX scans are expensive on long transcripts. Fixed-mode timing only needs the
         // active turn and compositor window frame; rescan initially, after scrolling/clicking and
         // after a turn completes, then reuse and translate the cached tree.
@@ -133,7 +134,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let thread = monitor.thread(matchingAXTitle: snapshot?.title)
         let frontmost = NSWorkspace.shared.frontmostApplication?.bundleIdentifier == "com.openai.codex"
         overlays.update(snapshot: snapshot, thread: thread, totals: status.today, settings: settings, codexIsFrontmost: frontmost)
-        updateMenu(codexRunning: true)
+        if statusItem?.menu?.item(withTag: 101)?.title != "Codex 已连接" { updateMenu(codexRunning: true) }
     }
 
     private func updateMenu(codexRunning: Bool) {
@@ -175,18 +176,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func installDragMonitors() {
-        let masks: [NSEvent.EventTypeMask] = [.leftMouseDown, .leftMouseDragged, .leftMouseUp, .scrollWheel]
+        let masks: [NSEvent.EventTypeMask] = [.leftMouseDragged, .leftMouseUp]
         for mask in masks {
             if let token = NSEvent.addGlobalMonitorForEvents(matching: mask, handler: { [weak self] event in
                 // Mouse-drag events already arrive at input rate. Repositioning from this callback
                 // costs nothing while idle and follows the compositor window much faster than AX.
-                if event.type == .leftMouseDragged || event.type == .scrollWheel {
+                if event.type == .leftMouseDragged {
                     let now = ProcessInfo.processInfo.systemUptime
                     guard let self, now - self.lastDragFollow >= 1.0 / 30.0 else { return }
                     self.lastDragFollow = now
                 }
                 self?.followWindowAtDisplayRate()
-                if event.type == .leftMouseUp || event.type == .scrollWheel { self?.needsAXScan = true }
             }) { dragMonitors.append(token) }
         }
     }
@@ -208,7 +208,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func handleCompletion(_ notice: CompletionNotice) {
-        needsAXScan = true
         updateToday(monitor.totalsForToday())
         guard backgroundAlertsEnabled else { return }
         guard settings.reminderEnabled else { return }

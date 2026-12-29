@@ -206,7 +206,7 @@ struct LensSettingsView: View {
                 .padding(.leading, 43).padding(.trailing, 14).padding(.bottom, 12)
             }
             divider
-            toggleRow("每条完成回复的费用与 token", detail: "接在原生“复制 / 更多 / 时间”的后面", isOn: $settings.completedBadgesEnabled).disabled(!settings.overlaysEnabled)
+            toggleRow("每轮结束显示价格与 token", detail: "结束后固定在标题栏显示上一轮结果，下一轮开始自动切回计时", isOn: $settings.completedBadgesEnabled).disabled(!settings.overlaysEnabled)
             divider
             toggleRow("今日估算条", detail: "显示在 Codex 标题栏右侧，汇总本机今天的估算花费", isOn: $settings.hudEnabled).disabled(!settings.overlaysEnabled)
         }

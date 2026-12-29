@@ -35,9 +35,11 @@ private final class OverlayTextPanel: NSPanel {
 
     func set(_ text: NSAttributedString, size: NSSize, axRect: NSRect, screenMaxY: CGFloat) {
         let origin = NSPoint(x: axRect.minX, y: screenMaxY - axRect.maxY)
+        let target = NSRect(origin: origin, size: size)
+        if isVisible, frame.equalTo(target), label.attributedStringValue.string == text.string { return }
         label.attributedStringValue = text
         label.frame = NSRect(origin: .zero, size: size)
-        setFrame(NSRect(origin: origin, size: size), display: true)
+        setFrame(target, display: true)
         orderFrontRegardless()
     }
 }
