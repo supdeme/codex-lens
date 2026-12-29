@@ -30,6 +30,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if settings.reminderEnabled && settings.systemNotificationsEnabled {
             systemNotifier.requestAuthorization { [weak self] granted in
                 if !granted { self?.status.message = "macOS 通知未获允许；可在系统设置 → 通知 → Codex Lens 中打开" }
+                self?.refreshNotificationStatus()
             }
         }
         if !status.accessibilityTrusted && ProcessInfo.processInfo.environment["CODEX_LENS_HEADLESS"] != "1" {
@@ -107,6 +108,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         lastTrusted = now
     }
 
+    private func refreshNotificationStatus() {
+        systemNotifier.authorizationStatus { [weak self] value in self?.status.notificationStatus = value }
+    }
+
     private func handleCompletion(_ notice: CompletionNotice) {
         status.today = monitor.totalsForToday()
         guard settings.reminderEnabled else { return }
@@ -144,10 +149,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                     self.settings.customSoundPath = path
                 },
                 onAccessibility: { [weak self] in self?.accessibilityAction() },
-                onTestRemote: { [weak self] in self?.testRemotePush() }
+                onTestRemote: { [weak self] in self?.testRemotePush() },
+                onResetAccessibility: { [weak self] in self?.resetStaleAccessibility() },
+                onNotificationSettings: { [weak self] in self?.openNotificationSettings() }
             )
         }
         refreshPermission()
+        refreshNotificationStatus()
         settingsController?.present()
     }
 
@@ -164,6 +172,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     @objc private func quit() { NSApp.terminate(nil) }
+
+    private func resetStaleAccessibility() {
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/usr/bin/tccutil")
+        process.arguments = ["reset", "Accessibility", "com.supdeme.codexlens"]
+        do {
+            try process.run(); process.waitUntilExit()
+            status.message = "已清除旧签名授权。请重新打开 Codex Lens，在辅助功能中重新打开它"
+            AXBridge.requestPermission()
+            refreshPermission()
+        } catch { status.message = "无法重置权限：\(error.localizedDescription)" }
+    }
+
+    private func openNotificationSettings() {
+        if let url = URL(string: "x-apple.systempreferences:com.apple.Notifications-Settings.extension") {
+            NSWorkspace.shared.open(url)
+        }
+        refreshNotificationStatus()
+    }
 
     private func testRemotePush() {
         status.message = "正在发送测试推送…"

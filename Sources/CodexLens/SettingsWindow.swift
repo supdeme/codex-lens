@@ -6,6 +6,7 @@ final class AppStatus: ObservableObject {
     @Published var codexRunning = false
     @Published var today = MoneyTotals()
     @Published var message = ""
+    @Published var notificationStatus = "检查中"
 }
 
 private extension Color {
@@ -24,6 +25,8 @@ struct LensSettingsView: View {
     let onChooseSound: () -> Void
     let onAccessibility: () -> Void
     let onTestRemote: () -> Void
+    let onResetAccessibility: () -> Void
+    let onNotificationSettings: () -> Void
 
     var body: some View {
         ScrollView {
@@ -158,6 +161,14 @@ struct LensSettingsView: View {
             }
             divider
             toggleRow("macOS 系统通知", detail: "进入通知中心；Codex 在后台、锁屏或你看别的应用时仍能看到", isOn: $settings.systemNotificationsEnabled).disabled(!settings.reminderEnabled)
+            if settings.systemNotificationsEnabled && settings.reminderEnabled {
+                HStack(spacing: 7) {
+                    Circle().fill(status.notificationStatus == "已允许" ? Color.lensGreen : Color.orange).frame(width: 6, height: 6)
+                    Text("系统通知权限：\(status.notificationStatus)").font(.system(size: 10)).foregroundStyle(Color.lensMuted)
+                    Spacer()
+                    Button("打开通知设置", action: onNotificationSettings).buttonStyle(.plain).font(.system(size: 10.5, weight: .medium)).foregroundStyle(Color.lensGreen)
+                }.padding(.leading, 43).padding(.trailing, 14).padding(.bottom, 11)
+            }
         }
         .background(cardBackground)
         .opacity(settings.reminderEnabled ? 1 : 0.76)
@@ -233,6 +244,9 @@ struct LensSettingsView: View {
             Text(status.message.isEmpty ? "权限状态：\(status.accessibilityTrusted ? "已授权" : "未授权") · 设置自动保存" : status.message)
                 .font(.system(size: 10.5)).foregroundStyle(Color.lensMuted)
             Spacer()
+            if !status.accessibilityTrusted {
+                Button("重置旧授权", action: onResetAccessibility).buttonStyle(.plain).font(.system(size: 10.5, weight: .medium)).foregroundStyle(Color.orange.opacity(0.9))
+            }
             Button("重新检测权限", action: onAccessibility).buttonStyle(.plain).font(.system(size: 10.5, weight: .medium)).foregroundStyle(Color.lensGreen)
         }.padding(.horizontal, 2).padding(.top, 2)
     }
@@ -275,14 +289,18 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
     private let onChoose: () -> Void
     private let onAccessibility: () -> Void
     private let onTestRemote: () -> Void
+    private let onResetAccessibility: () -> Void
+    private let onNotificationSettings: () -> Void
 
-    init(settings: AppSettings, status: AppStatus, onPreview: @escaping () -> Void, onChoose: @escaping () -> Void, onAccessibility: @escaping () -> Void, onTestRemote: @escaping () -> Void) {
+    init(settings: AppSettings, status: AppStatus, onPreview: @escaping () -> Void, onChoose: @escaping () -> Void, onAccessibility: @escaping () -> Void, onTestRemote: @escaping () -> Void, onResetAccessibility: @escaping () -> Void, onNotificationSettings: @escaping () -> Void) {
         self.settings = settings
         self.status = status
         self.onPreview = onPreview
         self.onChoose = onChoose
         self.onAccessibility = onAccessibility
         self.onTestRemote = onTestRemote
+        self.onResetAccessibility = onResetAccessibility
+        self.onNotificationSettings = onNotificationSettings
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 650, height: 710), styleMask: [.titled, .closable, .miniaturizable, .fullSizeContentView], backing: .buffered, defer: false)
         window.titlebarAppearsTransparent = true
         window.titleVisibility = .hidden
@@ -291,7 +309,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         window.center()
         super.init(window: window)
         window.delegate = self
-        window.contentView = NSHostingView(rootView: LensSettingsView(settings: settings, status: status, onPreview: onPreview, onChooseSound: onChoose, onAccessibility: onAccessibility, onTestRemote: onTestRemote))
+        window.contentView = NSHostingView(rootView: LensSettingsView(settings: settings, status: status, onPreview: onPreview, onChooseSound: onChoose, onAccessibility: onAccessibility, onTestRemote: onTestRemote, onResetAccessibility: onResetAccessibility, onNotificationSettings: onNotificationSettings))
     }
 
     required init?(coder: NSCoder) { nil }

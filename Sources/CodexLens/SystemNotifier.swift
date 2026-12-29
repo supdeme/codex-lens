@@ -15,6 +15,21 @@ final class SystemNotifier: NSObject, UNUserNotificationCenterDelegate {
         }
     }
 
+    func authorizationStatus(_ completion: @escaping (String) -> Void) {
+        center.getNotificationSettings { settings in
+            let label: String
+            switch settings.authorizationStatus {
+            case .authorized: label = "已允许"
+            case .denied: label = "已拒绝，需要到系统设置中打开"
+            case .notDetermined: label = "尚未询问"
+            case .provisional: label = "临时允许"
+            case .ephemeral: label = "临时允许"
+            @unknown default: label = "状态未知"
+            }
+            DispatchQueue.main.async { completion(label) }
+        }
+    }
+
     func send(_ notice: CompletionNotice) {
         let content = UNMutableNotificationContent()
         content.title = "回答已完成"
