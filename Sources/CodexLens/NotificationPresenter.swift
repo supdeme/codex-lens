@@ -157,7 +157,7 @@ private final class ToastPanel: NSPanel {
         ignoresMouseEvents = false
         hidesOnDeactivate = false
         isReleasedWhenClosed = false
-        level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.statusWindow)) + 1)
+        level = .floating
         collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle]
     }
 

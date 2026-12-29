@@ -137,6 +137,12 @@ enum AXBridge {
             let text = pieces.joined(separator: " | ").trimmingCharacters(in: .whitespacesAndNewlines)
             nodes.append(Node(role: role, text: text, frame: frame(element), order: order))
         }
+        // Accessibility leaf roles have no useful descendants. Asking Chromium for children of
+        // every text/button node in a long transcript is extremely expensive (and was the source
+        // of a near-100%-CPU idle burn), so only descend through structural container roles.
+        if ["AXStaticText", "AXButton", "AXPopUpButton", "AXImage", "AXLink", "AXTextField", "AXTextArea", "AXCheckBox", "AXRadioButton", "AXMenuItem", "AXMenuBarItem", "AXValueIndicator"].contains(role) {
+            return
+        }
         for child in elements(element, kAXChildrenAttribute) {
             collect(child, depth: depth + 1, nodes: &nodes, order: &order)
         }

@@ -2,6 +2,7 @@ import AppKit
 
 private final class OverlayTextPanel: NSPanel {
     let label = NSTextField(labelWithAttributedString: NSAttributedString(string: ""))
+    var relativeAX = CGPoint.zero
 
     init() {
         super.init(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
@@ -11,7 +12,9 @@ private final class OverlayTextPanel: NSPanel {
         ignoresMouseEvents = true
         hidesOnDeactivate = false
         isReleasedWhenClosed = false
-        level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.statusWindow)) + 2)
+        // Stay above the normal Codex window while frontmost, but below Dock, Launchpad and
+        // system overlays so a menu-bar companion never floats over system UI.
+        level = .floating
         collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle]
         label.lineBreakMode = .byClipping
         label.maximumNumberOfLines = 1
@@ -82,10 +85,10 @@ final class OverlayController {
             let baseY: CGFloat
             if settings.timerPlacement == "fixed" {
                 // Window-fixed mode is intentionally independent of every transient status
-                // element. It stays in the blank area of the activity row while Codex swaps
-                // labels, buttons, command counts and spinners above us.
-                baseX = snapshot.window.x + 620
-                baseY = snapshot.window.maxY - 178
+                // element. Put it in the title-bar gap left of today's estimate; long status
+                // messages such as web-search progress can span the whole activity row.
+                baseX = snapshot.window.maxX - 390
+                baseY = snapshot.window.y + 10
             } else if let status, settings.timerPlacement == "below" {
                 baseX = status.x + 24
                 baseY = status.maxY + 2
@@ -103,6 +106,7 @@ final class OverlayController {
                 width: size.width,
                 height: size.height
             )
+            timerPanel.relativeAX = CGPoint(x: rect.minX - snapshot.window.x, y: rect.minY - snapshot.window.y)
             timerPanel.set(text, size: size, axRect: rect, screenMaxY: screenMaxY)
         } else {
             timerPanel.orderOut(nil)
@@ -133,6 +137,7 @@ final class OverlayController {
                 let text = badgeText(cost: turn.costCNY, tokens: turn.usage.total)
                 let size = NSSize(width: ceil(text.size().width) + 24, height: 22)
                 let rect = NSRect(x: footer.afterTimeX + 10, y: footer.midY - size.height / 2, width: size.width, height: size.height)
+                panel.relativeAX = CGPoint(x: rect.minX - snapshot.window.x, y: rect.minY - snapshot.window.y)
                 panel.set(text, size: size, axRect: rect, screenMaxY: screenMaxY)
             }
         }
@@ -145,6 +150,7 @@ final class OverlayController {
             let text = hudText(totals)
             let size = NSSize(width: ceil(text.size().width) + 20, height: 22)
             let rect = NSRect(x: snapshot.window.maxX - 82 - size.width, y: snapshot.window.y + 10, width: size.width, height: size.height)
+            hudPanel.relativeAX = CGPoint(x: rect.minX - snapshot.window.x, y: rect.minY - snapshot.window.y)
             hudPanel.set(text, size: size, axRect: rect, screenMaxY: screenMaxY)
         } else {
             hudPanel.orderOut(nil)
@@ -156,6 +162,19 @@ final class OverlayController {
         hudPanel.orderOut(nil)
         for panel in badgePanels.values { panel.orderOut(nil) }
         visibleBadgeIDs.removeAll()
+    }
+
+    /// Called at display rate while Codex is being dragged. AX snapshots are intentionally slow
+    /// because they walk the whole UI tree; CGWindow bounds update at compositor speed instead.
+    func reposition(to window: AXRect) {
+        guard let screen = NSScreen.screens.first else { return }
+        let panels = [timerPanel, hudPanel] + Array(badgePanels.values)
+        for panel in panels {
+            let axX = window.x + panel.relativeAX.x
+            let axY = window.y + panel.relativeAX.y
+            let size = panel.frame.size
+            panel.setFrameOrigin(NSPoint(x: axX, y: screen.frame.maxY - axY - size.height))
+        }
     }
 
     private func badgeText(cost: Double, tokens: Int) -> NSAttributedString {
