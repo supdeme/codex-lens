@@ -1,6 +1,6 @@
 # Codex Lens 开发交接
 
-> 更新时间：2026-12-29。接手时先读本文件与 README，再以最新提交、测试和已安装应用的实际行为为准。上一版交接基线为 `aacc6a7`，当前发布版本为 v0.4.2。
+> 更新时间：2026-12-29。接手时先读本文件与 README，再以最新提交、测试和已安装应用的实际行为为准。上一版交接基线为 `aacc6a7`，当前发布版本为 v0.4.3。
 
 ## 一、产品边界
 
@@ -10,8 +10,9 @@
 - 今日估算在标题栏右侧；可选位置仍保留“状态右侧”“状态下方”与水平、垂直微调。
 - 主应用不播放声音、不显示完成弹窗、不请求系统通知、不读取 Bark/ntfy 凭据。这些只属于 `notify-macos/`，除非用户明确改变方向，不要放回主 target。
 - 坚持 Mac 优先、本地只读日志、低资源、不改 Codex 应用包或签名。
+- 用户计划以后扩展到 Windows 等平台，但明确要求先把 Mac 体验做好；当前不要把工程时间分给其他平台。
 
-## 二、v0.4.1–v0.4.2 已完成
+## 二、v0.4.1–v0.4.3 已完成
 
 ### 冷启动与内存
 
@@ -36,6 +37,16 @@
 - 通知工具仍有自己独立的通知设置、声音、卡片和远程推送实现；主应用没有反向链接任何通知模块。
 - ISO8601 与时钟格式器改为复用，日键由 Calendar 组件直接生成；相关日志筛选从 Foundation 子串查找改为 `memmem` 原生字节搜索。`session_index.jsonl` 按大小与修改时间缓存，未变化时不再每秒重读和解析。
 - 这些是内部性能与维护改动，不改变界面、定价或提醒边界；随 v0.4.2 发布。
+
+### v0.4.3 Liquid Glass 界面
+
+- 新增 `Sources/CodexLens/LensChrome.swift`。设置窗口在 macOS 26+ 以 `NSGlassEffectView`（regular、28 pt 圆角、深青色 tint）作为根背景，macOS 13–15 回退到 `NSVisualEffectView`（hudWindow + behindWindow）；SwiftUI 卡片在 26+ 使用 `.glassEffect(.regular.tint(...).interactive(...))`，旧系统回退到 `ultraThinMaterial`、渐变描边与原生 bordered 按钮。
+- 主应用玻璃按钮在 macOS 26+ 使用系统 `.glass`／`.glassProminent`；标题状态、图标、费用 token、显示设置和说明卡片都改成不同透明度的玻璃层，整体使用深青色环境光、薄荷绿与浅蓝数字强调。
+- 系统原生分段选择器在玻璃底上曾出现白底白字，因此位置选择改为自绘三态玻璃胶囊，并带 `isSelected` 辅助功能特征。原生滑杆保留步进与辅助功能 Increment／Decrement，但放进深色玻璃滑槽以压低刻度眩光。
+- 计时、上一轮结果、今日估算与底栏标签的窗口尺寸、锚点和鼠标穿透逻辑没有改变；内容视图改成系统玻璃胶囊。macOS 26+ 使用 11 pt 圆角的 `NSGlassEffectView`，旧系统使用带淡描边的 `NSVisualEffectView`；文字改为更高对比的白色、薄荷绿和浅蓝。
+- macOS 27.2 实机 CUA 复查：设置页完整玻璃窗口、交通灯、按钮、卡片和说明区排版正常；真实点击“状态右侧”会更新并持久化 `timerPlacement=inline`，再点回“固定位置”；滑杆 Increment／Decrement 能写回并恢复 0；测试后已清理临时偏好并保留 `didShowSettingsV1=1`。截图保存于 `docs/assets/ui-glass-settings.jpg`。
+- 合成活动轮次下计时玻璃胶囊与今日估算胶囊分别宽 111／188 pt，固定在各自锚点，间隔清晰；合成完成态结果条宽 188 pt，`上一轮 ¥0.18 · 8.87M tokens` 完整显示且与今日估算间距约 42 pt。旧系统回退路径已通过 macOS 13 部署目标编译，尚未在旧 macOS 实机做视觉验收。
+- 安装后的 v0.4.3 普通冷启动前 5 秒累计 CPU 约 0.91 秒，两块玻璃胶囊可见时 footprint 约 41 MB，比无玻璃 headless 基线多约 3 MB；没有引入轮询或新的后台进程，旧设置与辅助功能授权保持有效。
 
 ### 插件入口
 
@@ -63,6 +74,7 @@
 | `Sources/CodexLensCore/Geometry.swift` | 辅助功能锚点与通知卡片共享的矩形类型 |
 | `Sources/CodexLens/AppDelegate.swift` | 菜单栏、1 秒节拍、线程选择、拖动跟随 |
 | `Sources/CodexLens/OverlayController.swift` | 固定计时、上一轮结果、今日估算、可选底栏标签 |
+| `Sources/CodexLens/LensChrome.swift` | Liquid Glass 窗口／胶囊、SwiftUI 玻璃表面与旧系统回退 |
 | `Sources/CodexLens/AppSettings.swift` | 只持久化显示开关、位置和偏移 |
 | `Sources/CodexLens/SettingsWindow.swift` | 专注版设置；无提醒、推送、音频 UI |
 | `Sources/CodexLens/AXBridge.swift` | 只读辅助功能定位，供非固定位置与可选底栏使用 |

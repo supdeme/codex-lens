@@ -10,6 +10,7 @@ private final class OverlayTextPanel: NSPanel {
         isOpaque = false
         backgroundColor = .clear
         hasShadow = false
+        appearance = NSAppearance(named: .darkAqua)
         ignoresMouseEvents = true
         hidesOnDeactivate = false
         isReleasedWhenClosed = false
@@ -25,10 +26,11 @@ private final class OverlayTextPanel: NSPanel {
         label.isSelectable = false
         label.isHidden = false
         label.usesSingleLineMode = true
+        label.alignment = .center
         label.cell?.wraps = false
         label.cell?.isScrollable = false
         label.cell?.lineBreakMode = .byClipping
-        contentView = label
+        contentView = LensChrome.makeOverlayBackdrop(label: label)
     }
 
     override var canBecomeKey: Bool { false }
@@ -39,7 +41,6 @@ private final class OverlayTextPanel: NSPanel {
         let target = NSRect(origin: origin, size: size)
         if isVisible, frame.equalTo(target), label.attributedStringValue.string == text.string { return }
         label.attributedStringValue = text
-        label.frame = NSRect(origin: .zero, size: size)
         setFrame(target, display: true)
         orderFrontRegardless()
     }
@@ -50,10 +51,10 @@ final class OverlayController {
     private let hudPanel = OverlayTextPanel()
     private var badgePanels: [String: OverlayTextPanel] = [:]
     private var visibleBadgeIDs = Set<String>()
-    private let green = NSColor(srgbRed: 0.55, green: 0.82, blue: 0.70, alpha: 0.95)
-    private let blue = NSColor(srgbRed: 0.58, green: 0.68, blue: 0.79, alpha: 0.92)
-    private let quiet = NSColor(srgbRed: 0.48, green: 0.54, blue: 0.51, alpha: 0.92)
-    private let separator = NSColor(srgbRed: 0.31, green: 0.36, blue: 0.34, alpha: 0.86)
+    private let green = NSColor(srgbRed: 0.54, green: 0.94, blue: 0.76, alpha: 0.98)
+    private let blue = NSColor(srgbRed: 0.67, green: 0.82, blue: 0.98, alpha: 0.96)
+    private let quiet = NSColor(srgbRed: 0.93, green: 0.97, blue: 0.96, alpha: 0.96)
+    private let separator = NSColor(srgbRed: 0.86, green: 0.92, blue: 0.90, alpha: 0.38)
 
     func update(snapshot: AXSnapshot?, thread: SessionMonitor.ThreadState?, totals: MoneyTotals, settings: AppSettings, codexIsFrontmost: Bool) {
         guard settings.overlaysEnabled, codexIsFrontmost, let snapshot, let screen = NSScreen.screens.first else {
@@ -74,11 +75,11 @@ final class OverlayController {
             let seconds = Int(Date().timeIntervalSince(started))
             let text = NSMutableAttributedString(
                 string: "已用时 ",
-                attributes: [.font: NSFont.systemFont(ofSize: 11, weight: .regular), .foregroundColor: quiet.withAlphaComponent(0.72)]
+                attributes: [.font: NSFont.systemFont(ofSize: 11, weight: .medium), .foregroundColor: quiet.withAlphaComponent(0.92)]
             )
             text.append(NSAttributedString(
                 string: LensFormat.elapsed(seconds),
-                attributes: [.font: NSFont.monospacedDigitSystemFont(ofSize: 11, weight: .medium), .foregroundColor: NSColor(srgbRed: 0.56, green: 0.62, blue: 0.59, alpha: 0.90)]
+                attributes: [.font: NSFont.monospacedDigitSystemFont(ofSize: 11.25, weight: .semibold), .foregroundColor: green.withAlphaComponent(0.96)]
             ))
             let size = NSSize(width: ceil(text.size().width) + 30, height: 22)
             // A fixed inline origin avoids horizontal jumping when Codex swaps the short
@@ -118,7 +119,7 @@ final class OverlayController {
             // it appears when the turn finishes and remains until the next turn begins.
             let text = NSMutableAttributedString(
                 string: "上一轮 ",
-                attributes: [.font: NSFont.systemFont(ofSize: 11, weight: .regular), .foregroundColor: quiet.withAlphaComponent(0.72)]
+                attributes: [.font: NSFont.systemFont(ofSize: 11, weight: .medium), .foregroundColor: quiet.withAlphaComponent(0.92)]
             )
             text.append(NSAttributedString(string: LensFormat.cost(turn.costCNY), attributes: [.font: NSFont.monospacedDigitSystemFont(ofSize: 11.5, weight: .medium), .foregroundColor: green]))
             text.append(NSAttributedString(string: "  ·  ", attributes: [.font: NSFont.systemFont(ofSize: 10), .foregroundColor: separator]))
@@ -206,7 +207,7 @@ final class OverlayController {
 
     private func hudText(_ totals: MoneyTotals) -> NSAttributedString {
         let output = NSMutableAttributedString()
-        output.append(NSAttributedString(string: "今日估算  ", attributes: [.font: NSFont.systemFont(ofSize: 10.5, weight: .regular), .foregroundColor: quiet.withAlphaComponent(0.75)]))
+        output.append(NSAttributedString(string: "今日估算  ", attributes: [.font: NSFont.systemFont(ofSize: 10.5, weight: .medium), .foregroundColor: quiet.withAlphaComponent(0.92)]))
         output.append(NSAttributedString(string: LensFormat.cost(totals.costCNY), attributes: [.font: NSFont.monospacedDigitSystemFont(ofSize: 11, weight: .medium), .foregroundColor: green]))
         output.append(NSAttributedString(string: "  ·  ", attributes: [.font: NSFont.systemFont(ofSize: 10), .foregroundColor: separator]))
         output.append(NSAttributedString(string: LensFormat.compactTokens(totals.tokens) + " tokens", attributes: [.font: NSFont.monospacedDigitSystemFont(ofSize: 10.75, weight: .regular), .foregroundColor: blue.withAlphaComponent(0.82)]))

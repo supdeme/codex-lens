@@ -2,13 +2,16 @@
 
 > 给 Codex Mac 客户端用的轻量原生伴随应用：实时显示本轮用时，每轮结束后稳定保留估算费用和 token，不修改 Codex 应用包。
 
-**状态：v0.4.2 Mac 专注预览版。** 主应用只负责实时用时、每轮费用、今日估算和显示位置。默认固定跟随 Codex 窗口；下一轮开始时从上一轮结果切回计时。声音、弹窗、系统通知和手机推送全部留在同仓库独立的 `notify-macos/`，主应用不会加载或启动它们。
+**状态：v0.4.3 Mac 专注预览版。** 主应用只负责实时用时、每轮费用、今日估算和显示位置。默认固定跟随 Codex 窗口；下一轮开始时从上一轮结果切回计时。界面拥抱 macOS 原生 Liquid Glass：新系统使用系统玻璃材质，旧系统回退到系统模糊材质。声音、弹窗、系统通知和手机推送全部留在同仓库独立的 `notify-macos/`，主应用不会加载或启动它们。
+
+<img src="docs/assets/ui-glass-settings.jpg" width="650" alt="Codex Lens v0.4.3 Liquid Glass 设置页">
 
 ## 现在已经能做什么
 
 - **实时用时**：默认固定在 Codex 标题栏的窗口坐标中，从日志的 `started_at` 计算本轮已经等待多久。“正在思考／正在执行／命令已运行”等状态切换不会改变计时位置，也不会清零。
 - **每轮结果条**：本轮完成后，在原固定位置显示 `上一轮 ¥0.1234 · 8.87M tokens`，一直保留到下一轮开始；原生回答底栏恰好可定位时，仍可附加回答后的费用标签。
 - **今日估算**：在标题栏右侧汇总这台 Mac 今天读到的估算花费和总 token。
+- **Liquid Glass 界面**：设置页使用整窗原生玻璃、分层玻璃卡片、交互式玻璃按钮、自绘玻璃分段选择器和深色玻璃滑槽；标题栏计时、完成结果与底部标签也改为轻薄的玻璃胶囊。macOS 26 起使用 `NSGlassEffectView` 与 SwiftUI Glass，macOS 13–15 回退到 `NSVisualEffectView`／`ultraThinMaterial`，最低系统版本不变。
 - **位置可调**：默认“固定位置”，也可选“状态右侧”或“状态下方”，并做水平和垂直微调。拖动 Codex 窗口时，伴随层按屏幕刷新节奏跟随。
 - **安静且本地优先**：只读本机会话日志，不写入 Codex 日志；主应用不响铃、不弹窗、不请求通知权限、不读取推送凭据。
 
@@ -20,10 +23,10 @@ Codex 官方插件可以打包技能、MCP 工具、钩子和资源，但当前 
 
 ## Mac 预览版
 
-从 Releases 下载 `Codex-Lens-0.4.2-macOS-universal.zip`，解压后将 `Codex Lens.app` 放入“应用程序”。同时提供同名 SHA-256 文件；也可以在终端运行：
+从 Releases 下载 `Codex-Lens-0.4.3-macOS-universal.zip`，解压后将 `Codex Lens.app` 放入“应用程序”。同时提供同名 SHA-256 文件；也可以在终端运行：
 
 ```bash
-shasum -a 256 "Codex-Lens-0.4.2-macOS-universal.zip"
+shasum -a 256 "Codex-Lens-0.4.3-macOS-universal.zip"
 ```
 
 这是 **ad-hoc 签名、尚未经过 Apple 公证的预览包**。如果 macOS 第一次阻止打开，在 Finder 中对应用右键 →“打开”。只对确认来自本仓库的构建使用以下处理：
@@ -91,7 +94,7 @@ swift build --package-path notify-macos -c release
 
 - 旧实现的冷启动在启动后 12 秒仍接近满载，CPU 时间已累计约 11.8 秒；采样主要落在逐行从大块 `Data` 头部搬移内容。
 - 新实现改为固定 1 MiB 缓冲、线性分帧，只对少量相关事件做 JSON 解码，并复用缓冲区；v0.4.2 又复用 ISO／日期格式器、用原生字节搜索筛选事件，并避免每秒重读未变化的会话索引。在约 111.7 MiB 历史下，主扫描累计 CPU 约 0.71 秒，约 1 秒内完成，随后回到近零空闲水平。
-- headless 稳定后的物理内存足迹约 36–38 MB。正常打开设置页或 Codex 窗口可见时，系统会按需加载更多 UI 资源，活动监视器的 RSS 也会包含共享框架和缓存页。
+- headless 稳定后的物理内存足迹约 36–38 MB；两块 Liquid Glass 胶囊可见时约 41 MB，普通启动前 5 秒累计 CPU 约 0.91 秒。正常打开设置页时，系统会按需加载更多 UI 资源，活动监视器的 RSS 也会包含共享框架和缓存页。
 
 ## 架构
 
@@ -118,6 +121,7 @@ SessionMonitor ──► TurnRecord / 今日汇总   AXSnapshot（可选 AX 控�
 
 - `Sources/CodexLens/AXBridge.swift`：只读辅助功能定位；固定模式不依赖周期全树扫描。
 - `Sources/CodexLens/OverlayController.swift`：固定透明面板、完成结果与今日估算。
+- `Sources/CodexLens/LensChrome.swift`：原生玻璃窗口、叠加胶囊及 SwiftUI 玻璃材质的版本化封装与回退。
 - `Sources/CodexLens/AppSettings.swift`：只保存显示位置和开关，不包含通知凭据。
 - `Sources/CodexLens/SettingsWindow.swift`：专注版 SwiftUI 设置窗口。
 - `plugin/codex-lens/`：官方格式的 Codex 插件入口、技能与图标。
@@ -126,6 +130,7 @@ SessionMonitor ──► TurnRecord / 今日汇总   AXSnapshot（可选 AX 控�
 ## 当前限制与后续
 
 - 继续在真实 Mac 上校准多显示器、全屏、浅色主题、启动台／程序坞遮挡、缩放和连续多轮切换。
+- 当前先把 Mac 体验完整做好；Windows 等平台在 Mac 稳定后再复用共享核心推进。
 - 为独立通知工具补齐自己的设置、应用包、签名和发布流程。
 - 若未来 Codex 正式支持宿主 MCP Apps 画布，再评估把查询和轻量卡片迁入官方插件；常驻计时仍以当前原生薄层为基线。
 - 正式分发需要 Developer ID 签名、公证、更新机制及完整安装教程；目前预览包不应冒充官方 Codex 插件。
