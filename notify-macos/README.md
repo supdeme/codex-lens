@@ -1,13 +1,12 @@
 # Codex Lens Notify（独立通知工具）
 
-这是从主应用拆出的独立通知模块，与计时/费用应用同仓库、分开编译和运行。主应用 `Codex Lens` 不再响铃、弹窗或发送手机推送。
+这是与计时／费用主应用同仓库、独立编译和运行的提醒原型。主应用不包含这里的通知实现，也不会启动它。
 
-当前拆分版是菜单栏服务：读取 `~/.codex/sessions` 的轮次完成事件，按原设置播放声音、显示应用内卡片、发送 macOS 系统通知，并在配置后推送到 Bark／ntfy。菜单栏图标可分别开关声音、系统通知和应用内卡片。
-
-构建：
+当前菜单栏服务会增量读取 `~/.codex/sessions` 的轮次完成事件，按设置播放声音、显示应用内卡片、发送 macOS 系统通知，并在配置后转发到 Bark／ntfy。声音、系统通知和应用内卡片可在菜单栏分别开关。
 
 ```bash
+swift test --package-path notify-macos
 swift build --package-path notify-macos -c release
 ```
 
-这是拆分的第一阶段源码；后续为它增加独立设置窗口、签名和正式安装包。
+请求编码、Bark 设备 Key 解析和 ntfy 请求头已有自动化测试。它还没有独立设置窗口、正式 `.app`、签名、公证或发布包，且 Models、Pricing、SessionMonitor 仍从主应用复制，后续会收敛到共享 Swift Package target。

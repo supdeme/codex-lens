@@ -1,7 +1,7 @@
 {
   "name": "codex-lens",
-  "version": "0.4.0",
-  "description": "查看 Codex 本机估算费用、实时用时与 token，并诊断 Codex Lens Mac 伴随程序。",
+  "version": "0.4.1",
+  "description": "查询 Codex 本机估算费用、token 与实时用时，并诊断 Codex Lens 轻量 Mac 伴随应用。",
   "author": {
     "name": "supdeme",
     "url": "https://github.com/supdeme"
@@ -9,12 +9,12 @@
   "homepage": "https://github.com/supdeme/codex-lens",
   "repository": "https://github.com/supdeme/codex-lens",
   "license": "MIT",
-  "keywords": ["cost", "tokens", "timer", "notifications", "apple-watch", "bark"],
+  "keywords": ["cost", "tokens", "timer", "usage", "macos"],
   "skills": "./skills/",
   "interface": {
     "displayName": "Codex Lens",
     "shortDescription": "实时用时、费用与 token",
-    "longDescription": "在对话中查询 Codex 本机估算费用和 token，并诊断 Mac 伴随程序。当前专注版显示实时用时、每条回复费用与 token；通知提醒预留给后续独立工具。",
+    "longDescription": "在对话中查询 Codex 本机估算花费、token 与当前轮次，并诊断 Codex Lens Mac 伴随应用。常驻计时和窗口叠加由本地只读日志、低占用的伴随应用提供；提醒功能位于同仓库独立工具。",
     "developerName": "supdeme",
     "category": "Productivity",
     "brandColor": "#79DCB3",
@@ -25,7 +25,7 @@
     "defaultPrompt": [
       "查看 Codex Lens 今天的估算花费",
       "检查 Codex Lens 为什么没有显示计时",
-      "帮我配置完成提醒和 Apple Watch 推送"
+      "诊断 Codex Lens 当前匹配到哪一轮"
     ],
     "websiteURL": "https://github.com/supdeme/codex-lens",
     "privacyPolicyURL": "https://github.com/supdeme/codex-lens#privacy",

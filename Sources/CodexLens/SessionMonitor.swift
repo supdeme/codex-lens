@@ -1,4 +1,5 @@
 import Foundation
+import Darwin
 
 final class SessionMonitor {
     struct ThreadState {
@@ -30,6 +31,12 @@ final class SessionMonitor {
     }
 
     let root: URL
+    private static let relevantLineMarkers = [
+        "\"session_meta\"",
+        "\"token_usage_record\"",
+        "\"task_started\"",
+        "\"task_complete\"",
+    ].map { Data($0.utf8) }
     private var cursors: [String: FileCursor] = [:]
     private(set) var threads: [String: ThreadState] = [:]
     private var titles: [String: String] = [:]
@@ -45,7 +52,9 @@ final class SessionMonitor {
             self.root = home.appendingPathComponent(".codex/sessions", isDirectory: true)
         }
         refreshTitles()
-        scan(isInitial: true)
+        autoreleasepool {
+            scan(isInitial: true)
+        }
     }
 
     func refresh() {
@@ -137,22 +146,65 @@ final class SessionMonitor {
 
     @discardableResult
     private func consume(path: String, from offset: UInt64, notify: Bool, cursor: inout FileCursor) -> Bool {
-        guard let handle = FileHandle(forReadingAtPath: path) else { return false }
-        defer { try? handle.close() }
-        do {
-            try handle.seek(toOffset: offset)
-            guard let appended = try handle.readToEnd(), !appended.isEmpty else { return false }
-            cursor.offset += UInt64(appended.count)
-            cursor.pending.append(appended)
-        } catch { return false }
+        let fd = path.withCString { Darwin.open($0, O_RDONLY | O_CLOEXEC) }
+        guard fd >= 0 else { return false }
+        defer { _ = Darwin.close(fd) }
+        guard Darwin.lseek(fd, off_t(offset), SEEK_SET) >= 0 else { return false }
 
-        while let newline = cursor.pending.firstIndex(of: 0x0A) {
-            let line = cursor.pending.prefix(upTo: newline)
-            cursor.pending.removeSubrange(...newline)
-            guard !line.isEmpty else { continue }
-            process(line: Data(line), cursor: &cursor, notify: notify)
+        // Reuse one fixed read buffer. Repeatedly asking Foundation for a fresh one-megabyte
+        // Data left over a hundred megabytes parked in malloc's small-allocation caches after
+        // the initial 100 MB history sweep, even though the parsed session state was tiny.
+        let capacity = 1 << 20
+        let buffer = UnsafeMutableRawPointer.allocate(byteCount: capacity, alignment: 1)
+        defer { buffer.deallocate() }
+        var readAny = false
+        while true {
+            let count = Darwin.read(fd, buffer, capacity)
+            if count < 0 {
+                if errno == EINTR { continue }
+                break
+            }
+            if count == 0 { break }
+            readAny = true
+            let chunk = Data(bytesNoCopy: buffer, count: count, deallocator: .none)
+            cursor.offset += UInt64(count)
+            consumeFrames(chunk, notify: notify, cursor: &cursor)
         }
-        return true
+        return readAny
+    }
+
+    private func consumeFrames(_ appended: Data, notify: Bool, cursor: inout FileCursor) {
+        // Most of a rollout is conversation/tool payload that this monitor never uses. Frame
+        // lines with a moving start index and only JSON-decode the few event types we consume;
+        // removing each prefix from the front of one large Data made startup quadratic.
+        let buffered: Data
+        if cursor.pending.isEmpty {
+            buffered = appended
+        } else {
+            cursor.pending.append(appended)
+            buffered = cursor.pending
+            cursor.pending = Data()
+        }
+        var lineStart = buffered.startIndex
+        while lineStart < buffered.endIndex,
+              let newline = buffered[lineStart...].firstIndex(of: 0x0A) {
+            let line = buffered[lineStart..<newline]
+            if Self.isRelevant(line) {
+                let data = Data(line)
+                autoreleasepool {
+                    process(line: data, cursor: &cursor, notify: notify)
+                }
+            }
+            lineStart = buffered.index(after: newline)
+        }
+        if lineStart < buffered.endIndex {
+            cursor.pending = Data(buffered[lineStart...])
+        }
+    }
+
+    private static func isRelevant(_ line: Data.SubSequence) -> Bool {
+        guard !line.isEmpty else { return false }
+        return relevantLineMarkers.contains { line.range(of: $0) != nil }
     }
 
     private func process(line: Data, cursor: inout FileCursor, notify: Bool) {
@@ -162,8 +214,8 @@ final class SessionMonitor {
         let now = Date()
 
         if type == "session_meta" {
-            let id = (payload["id"] as? String) ?? (payload["session_id"] as? String)
-            guard let id else { return }
+            guard let rawID = (payload["id"] as? String) ?? (payload["session_id"] as? String) else { return }
+            let id = Self.owned(rawID)
             cursor.threadID = id
             if threads[id] == nil {
                 threads[id] = ThreadState(id: id, title: titles[id] ?? "未命名对话", path: cursor.path, updatedAt: now)
@@ -178,9 +230,10 @@ final class SessionMonitor {
         }
 
         if type == "token_usage_record" {
-            guard let turnID = (payload["root_turn_id"] as? String) ?? (payload["turn_id"] as? String) else { return }
+            guard let rawTurnID = (payload["root_turn_id"] as? String) ?? (payload["turn_id"] as? String) else { return }
+            let turnID = Self.owned(rawTurnID)
             let timestamp = Self.isoDate(obj["timestamp"] as? String) ?? now
-            let model = (payload["model"] as? String) ?? "deepseek-flash"
+            let model = Self.owned((payload["model"] as? String) ?? "deepseek-flash")
             let usage = Self.usage(payload["usage"] as? [String: Any])
             guard usage.total > 0 else { return }
             var turn = state.turns[turnID] ?? TurnRecord(id: turnID)
@@ -201,14 +254,16 @@ final class SessionMonitor {
 
         guard type == "event_msg", let event = payload["type"] as? String else { return }
         if event == "task_started" {
-            guard let turnID = (payload["root_turn_id"] as? String) ?? (payload["turn_id"] as? String) else { return }
+            guard let rawTurnID = (payload["root_turn_id"] as? String) ?? (payload["turn_id"] as? String) else { return }
+            let turnID = Self.owned(rawTurnID)
             let seconds = (payload["started_at"] as? NSNumber)?.doubleValue
             var turn = state.turns[turnID] ?? TurnRecord(id: turnID)
             turn.startedAt = seconds.map { Date(timeIntervalSince1970: $0) } ?? turn.startedAt
             state.turns[turnID] = turn
             if !state.turnOrder.contains(turnID) { state.turnOrder.append(turnID) }
         } else if event == "task_complete" {
-            guard let turnID = (payload["root_turn_id"] as? String) ?? (payload["turn_id"] as? String) else { return }
+            guard let rawTurnID = (payload["root_turn_id"] as? String) ?? (payload["turn_id"] as? String) else { return }
+            let turnID = Self.owned(rawTurnID)
             var turn = state.turns[turnID] ?? TurnRecord(id: turnID)
             if let seconds = (payload["completed_at"] as? NSNumber)?.doubleValue {
                 turn.completedAt = Date(timeIntervalSince1970: seconds)
@@ -222,7 +277,9 @@ final class SessionMonitor {
                 turn.durationMs = Int(end.timeIntervalSince(start) * 1000)
             }
             turn.completed = true
-            turn.lastAgentMessage = (payload["last_agent_message"] as? String) ?? turn.lastAgentMessage
+            if let message = payload["last_agent_message"] as? String {
+                turn.lastAgentMessage = Self.owned(message)
+            }
             state.turns[turnID] = turn
             if !state.turnOrder.contains(turnID) { state.turnOrder.append(turnID) }
             let isNew = !state.seenCompleted.contains(turnID)
@@ -256,6 +313,13 @@ final class SessionMonitor {
             reasoning: n("reasoning_output_tokens"),
             total: total > 0 ? total : input + output
         )
+    }
+
+    /// JSONSerialization can back bridged strings with the input chunk. The monitor retains turn
+    /// IDs, model names and the last message across refreshes, so force a small owned copy and
+    /// let the one-megabyte read buffer be released as soon as that chunk has been framed.
+    private static func owned(_ value: String) -> String {
+        String(decoding: Array(value.utf8), as: UTF8.self)
     }
 
     private static func isoDate(_ raw: String?) -> Date? {

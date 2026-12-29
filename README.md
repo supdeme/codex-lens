@@ -1,172 +1,132 @@
 # Codex Lens
 
-> 给 Codex Mac 客户端用的轻量伴随应用：把本轮实时用时、每条回答的估算费用与 token，贴在原生界面旁边。
+> 给 Codex Mac 客户端用的轻量原生伴随应用：实时显示本轮用时，每轮结束后稳定保留估算费用和 token，不修改 Codex 应用包。
 
-**状态：`v0.4.0` Mac 专注预览版。** 主应用只负责实时用时、每轮完成后的价格与 token、今日估算及位置调整。每轮结束固定显示“上一轮 ¥… · … tokens”，下一轮开始时恢复计时。固定模式直接从日志与窗口位置工作，平时不再扫描 Codex 辅助功能树、不安装滚轮监听，也不在每次鼠标操作后重扫。通知模块独立位于 `notify-macos/`，主应用不再响铃、弹窗或推送。它是非官方、开源、本地优先的实验项目，没有修改 Codex 应用包或其签名。
-
-![实时用时与费用标注概念图](docs/assets/timer-running.png)
+**状态：v0.4.1 Mac 专注预览版。** 主应用只负责实时用时、每轮费用、今日估算和显示位置。默认固定跟随 Codex 窗口；下一轮开始时从上一轮结果切回计时。声音、弹窗、系统通知和手机推送全部留在同仓库独立的 `notify-macos/`，主应用不会加载或启动它们。
 
 ## 现在已经能做什么
 
-- **实时用时**：按下回车后，在 Codex 原生“正在思考 / 正在执行”等状态右侧显示 `已用时 00:27`。切换状态不会把总计时清零。
-- **每条回答的费用与 token**：完成后的回答，在原生“复制 / 更多 / 时间”后面接上 `¥0.08 · 12.4K tokens`。
-- **今日估算条**：在 Codex 标题栏空白处显示本机今天的估算花费和 token。
-- **位置可选**：计时可选窗口固定位置、状态右侧或状态下方，并能水平和垂直微调。
-- **安静运行**：空闲不做高频窗口轮询；当前版本不响铃、不弹窗、不发系统通知或手机推送。
+- **实时用时**：默认固定在 Codex 标题栏的窗口坐标中，从日志的 `started_at` 计算本轮已经等待多久。“正在思考／正在执行／命令已运行”等状态切换不会改变计时位置，也不会清零。
+- **每轮结果条**：本轮完成后，在原固定位置显示 `上一轮 ¥0.1234 · 8.87M tokens`，一直保留到下一轮开始；原生回答底栏恰好可定位时，仍可附加回答后的费用标签。
+- **今日估算**：在标题栏右侧汇总这台 Mac 今天读到的估算花费和总 token。
+- **位置可调**：默认“固定位置”，也可选“状态右侧”或“状态下方”，并做水平和垂直微调。拖动 Codex 窗口时，伴随层按屏幕刷新节奏跟随。
+- **安静且本地优先**：只读本机会话日志，不写入 Codex 日志；主应用不响铃、不弹窗、不请求通知权限、不读取推送凭据。
 
-## Mac 预览版怎么运行
+## 为什么仍然需要轻量伴随程序
 
-### 直接下载
+Codex 官方插件可以打包技能、MCP 工具、钩子和资源，但当前 Codex Mac 客户端没有向普通插件开放“在原生窗口上方持续绘制任意 UI”的公共扩展槽。插件里的 MCP App 可选 UI 也由支持它的宿主决定是否渲染，不能据此承诺在 Codex 窗口内常驻叠加。
 
-从本仓库的 Releases 下载 `Codex-Lens-0.4.0-macOS-universal.zip`，解压后把 `Codex Lens.app` 放进“应用程序”。
+因此仓库里的 [plugin/codex-lens](plugin/codex-lens/) 负责查询本机估算、安装引导和诊断；真正持续显示在任意 Codex 窗口状态的用时与费用，仍由一个约 1 MB 量级的原生菜单栏程序完成。它不依赖 Electron、浏览器运行时或常驻后台守护进程，也不需要修改、注入或重新签名 Codex。
 
-这是 **ad-hoc 签名、尚未经过 Apple 公证的预览包**。如果 macOS 第一次阻止打开，可在 Finder 中对应用点右键 →“打开”；或者在确认来源是本仓库后，仅对这个应用移除下载隔离标记：
+## Mac 预览版
+
+从 Releases 下载 `Codex-Lens-0.4.1-macOS-universal.zip`，解压后将 `Codex Lens.app` 放入“应用程序”。同时提供同名 SHA-256 文件；也可以在终端运行：
+
+```bash
+shasum -a 256 "Codex-Lens-0.4.1-macOS-universal.zip"
+```
+
+这是 **ad-hoc 签名、尚未经过 Apple 公证的预览包**。如果 macOS 第一次阻止打开，在 Finder 中对应用右键 →“打开”。只对确认来自本仓库的构建使用以下处理：
 
 ```bash
 xattr -dr com.apple.quarantine "/Applications/Codex Lens.app"
 ```
 
-首次启动会打开设置页。
+首次启动可授予 **辅助功能** 权限。它用于读取 Codex 窗口和可选原生控件的位置；固定模式的核心计时来自只读日志与窗口边界。设置页能直接打开对应系统设置并重新检测权限；预览构建使用稳定的包标识，避免普通重编导致授权失效。
 
-1. 允许应用使用 **辅助功能**：系统设置 → 隐私与安全性 → 辅助功能 → 打开 Codex Lens。
-2. 保持 Codex Mac 客户端运行。切回 Codex 后，标题栏右侧应出现今日估算，正在运行的轮次旁应出现实时用时。
-3. 如果设置页显示“还需要辅助功能权限”，授权后点“重新检测权限”。
+## 构建与验证
 
-辅助功能权限只用于读取 Codex 窗口中控件的位置与原生状态文字，不用于替你点击或输入。
-
-### 权限显示已打开，应用仍说未授权
-
-预览版使用 ad-hoc 签名。`0.1.0` 的签名指纹会随每次重新编译改变，导致系统设置里留下“开关仍是开的、实际上却属于旧二进制”的记录。`0.1.1` 起改用稳定的预览用途指定要求，并把安装位置固定到 `/Applications/Codex Lens.app`。
-
-从旧预览版升级时，在 Codex Lens 的权限提示里点一次 **重置旧授权**，然后：
-
-1. 完全退出并重新打开 `/Applications/Codex Lens.app`；
-2. 系统设置 → 隐私与安全性 → 辅助功能 → 打开 Codex Lens；
-3. 再完全退出并重新打开 Codex Lens，让它按新授权启动。
-
-系统通知是另一项权限。点设置页里的 **打开通知设置**，在 系统设置 → 通知 → Codex Lens 中允许通知；也可以在应用内打开“macOS 系统通知”后点刷新。
-
-### 自己构建
-
-需要 macOS 13 或更新版本，以及 Xcode / Swift 命令行工具。
+需要 macOS 13 或更新版本，以及 Xcode／Swift 命令行工具。
 
 ```bash
-chmod +x scripts/build-app.sh
+swift test
+swift test --package-path notify-macos
 ./scripts/build-app.sh
 open "dist/Codex Lens.app"
 ```
 
-脚本会编译 `arm64 + x86_64` 通用二进制，生成 `dist/Codex Lens.app` 和可下载的 zip。
+构建脚本生成 `arm64 + x86_64` 通用二进制、`dist/Codex Lens.app`、版本化 zip 与 SHA-256 文件。安装程序不包含通知模块。
 
-## 把完成提醒推到 iPhone 和 Apple Watch
+也可以只做不输出聊天正文的本地诊断：
 
-推荐使用 [Bark](https://github.com/Finb/Bark)：它是开源的 iPhone 推送工具，不需要自己维护服务器。
+```bash
+"/Applications/Codex Lens.app/Contents/MacOS/CodexLens" --diagnose
+```
 
-1. 在 iPhone 安装 Bark，允许通知，并在 Apple Watch 上允许镜像 iPhone 通知。
-2. 在 Bark 中复制形如 `https://api.day.app/你的设备Key` 的地址。
-3. 打开 Codex Lens 设置 →“手机与 Apple Watch 提醒”→ 启用推送 → 选择 Bark → 粘贴地址。
-4. 点“发送测试到手表”。手机锁屏时也应收到，手表按系统设置震动。
+诊断只打印窗口坐标、原生状态坐标、匹配到的会话标识、底部时间锚点与今日汇总。
 
-Bark 地址会存进 macOS 钥匙串。Codex Lens 只在这一个开关打开且一轮真正完成时联网。
+## 费用与 token 怎么算
 
-静音模式下，Apple Watch 通常仍会为通知提供触觉反馈，但以下系统状态可能阻止提醒：
+Codex Lens 只读 `~/.codex/sessions/YYYY/MM/DD/rollout-*.jsonl` 已写入的用量记录：
 
-- 手表没有戴在手腕上，或已开启会屏蔽该 App 的专注模式；
-- iPhone / Watch 没有允许 Bark 通知，或关闭了通知镜像；
-- Mac 休眠、断网，或 Bark / ntfy 服务不可达。
+- token 使用每轮的 `usage`；`cached_input_tokens` 视为 `input_tokens` 的子集，推理 token 已在输出中，不重复累计。
+- 支持 DeepSeek Flash／Pro 两档峰谷估算。工作日北京时间 `09:00–12:00`、`14:00–18:00` 为高峰，其余为空闲；边界按半开区间处理。
+- 今日估算只覆盖这台 Mac 上 `~/.codex` 中能找到的会话。
 
-也可以选 **ntfy**：在手机安装 ntfy App，订阅一个别人猜不到的 Topic，把完整 Topic 地址填入设置。若启用了访问令牌，令牌同样只保存在钥匙串。
+显示值是按公开单价计算的 **本地估算**，不是供应商最终账单。套餐折扣、赠送额度、调价、失败或重试请求、服务端搜索费用等都可能造成差异。
 
-完整的逐步操作、Apple Watch 设置、测试结果解释和故障排查见：[手机与 Apple Watch 推送教程](docs/手机与AppleWatch推送教程.md)。
+## 独立通知工具
 
-### 推送会包含什么
+[notify-macos](notify-macos/) 是同一仓库里的独立原型 `Codex Lens Notify`，与主应用分开编译、运行和授权。它目前是菜单栏服务原型：读取完成事件并按设置播放声音、显示应用内卡片、发送 macOS 通知或转发 Bark／ntfy；设置窗口、正式应用包与签名尚未完成。
 
-只有：
+主应用不会启动它。构建与测试命令：
 
-- 固定标题“Codex 回答已完成”；
-- 对话标题（最多 42 个字符）；
-- 本轮用时、估算费用、token 数。
-
-不会发送聊天正文、工具输出、文件内容或本机会话日志。Bark / ntfy 服务及其推送通道仍会看到上述通知字段。
-
-## 费用与 token 是怎么算的
-
-Codex Lens 只读 `~/.codex/sessions/YYYY/MM/DD/rollout-*.jsonl` 中本机已经写入的用量记录：
-
-- token 使用每轮 `usage` 的实际输入、缓存命中输入、输出和总数；推理 token 已包含在输出内，不重复计算。
-- 当前内置 DeepSeek V4 系列人民币价格：Flash 每百万 token 的缓存命中 / 未命中输入 / 输出在空闲时段为 `¥0.02 / ¥1 / ¥4`，工作日北京时间 `09:00–12:00` 与 `14:00–18:00` 为 `¥0.04 / ¥2 / ¥8`；Pro 使用对应高档表。
-- `cached_input_tokens` 视为 `input_tokens` 的子集，不会把缓存命中部分再按未命中输入重复收费。
-
-这些是 **按公开单价计算的估算值**，不是供应商账单。套餐折扣、赠送额度、调价、失败请求、服务端搜索费用等可能让估算与最终扣款不同。今日估算也只覆盖这台 Mac 上 `~/.codex` 中能找到的会话。
+```bash
+swift test --package-path notify-macos
+swift build --package-path notify-macos -c release
+```
 
 ## 隐私与权限
 
 | 权限或数据 | 用途 |
 | --- | --- |
-| 辅助功能 | 定位 Codex 原生状态行、回答底栏和窗口位置，放置透明、鼠标穿透的叠加层 |
-| `~/.codex/sessions` 只读 | 计算用时、token、费用和完成事件；不写入 Codex 日志 |
-| 本机提示音 | 播放所选系统声音或你选择的音频文件 |
-| 手机推送（可选、默认关闭） | 仅在你填写 Bark / ntfy 地址并开启后发送完成摘要 |
+| 辅助功能 | 定位 Codex 窗口、原生状态与可选底栏锚点；不代替用户输入或点击 |
+| `~/.codex/sessions` 只读 | 增量读取用时、token、费用和轮次状态 |
 
-项目不包含遥测、分析 SDK、账号系统或云端数据库。
+主应用没有遥测、分析 SDK、账号系统、云端数据库、音频、系统通知或手机推送代码。旧版本留下的通知偏好与钥匙串条目不会被主动删除；独立通知工具继续负责它们。
 
-## 当前限制
+## 性能记录
 
-- **不是官方 UI 插件**：Codex 桌面端目前没有公开的消息底栏扩展槽，本应用通过 macOS 辅助功能把薄层贴在原生控件旁边。Codex 大改界面后，定位规则可能需要更新。
-- **深色外观优先**：浅色主题、窗口缩放、多显示器与非默认字体的显示还没有充分验证。
-- **账户余额未接入**：预览版显示的是本机“今日估算”；真实 DeepSeek 余额查询需要你另行提供只读 API Key，放在后续版本。
-- **推送未用你的设备代为配置**：Bark / ntfy 请求格式有自动测试，但真正送达需要你把自己的地址填进设置并点测试。
-- **预览包未公证**：适合尝鲜与开发，不建议直接分发给不希望处理系统安全提示的用户。
-- **Windows 版尚未开始**：界面定位、音频与窗口提醒都是独立平台层；费用和日志解析核心可复用。
+本次在包含 7 个 rollout、约 109 MiB 本机历史的 Mac 上复测：
+
+- 旧实现的冷启动在启动后 12 秒仍接近满载，CPU 时间已累计约 11.8 秒；采样主要落在逐行从大块 `Data` 头部搬移内容。
+- 新实现改为固定 1 MiB 缓冲、线性分帧，只对少量相关事件做 JSON 解码，并复用缓冲区。冷启动约 1 秒内完成主要扫描，累计 CPU 时间约 0.9 秒，随后回到近零空闲水平。
+- headless 稳定后的物理内存足迹约 38 MB。正常打开设置页或 Codex 窗口可见时，系统会按需加载更多 UI 资源，活动监视器的 RSS 也会包含共享框架和缓存页。
 
 ## 架构
 
 ```text
-~/.codex/sessions/*.jsonl
-          │ 只读、增量解析
-          ▼
-SessionMonitor ──► TurnRecord（token、费用、开始/结束、线程）
-          │                         │
-          │ task_complete            ▼
-          ├──────────────► SoundPlayer / NotificationPresenter / RemoteNotifier
-          │
-          ▼
-AXBridge ──► Codex 原生控件的屏幕位置
-          │
-          ▼
-OverlayController ──► 鼠标穿透的计时、费用、token、今日估算薄层
+~/.codex/sessions/*.jsonl   +   CGWindow 窗口边界
+          │ 只读、增量、线性扫描             │
+          ▼                                ▼
+SessionMonitor ──► TurnRecord / 今日汇总   AXSnapshot（可选 AX 控件锚点）
+          │                                │
+          └──────────────┬─────────────────┘
+                         ▼
+                 OverlayController
+         固定计时／上一轮结果／今日估算／可选底栏标签
 ```
 
-主要文件：
+主要源码：
 
-- `Sources/CodexLens/SessionMonitor.swift`：会话日志增量解析与完成事件。
-- `Sources/CodexLens/Pricing.swift`：峰谷时段与估算费用。
-- `Sources/CodexLens/AXBridge.swift`：只读辅助功能定位。
-- `Sources/CodexLens/OverlayController.swift`：原生透明叠加层。
-- `Sources/CodexLens/NotificationPresenter.swift`：应用内完成弹窗与队列。
-- `Sources/CodexLens/RemoteNotifier.swift`：Bark / ntfy 推送。
-- `Sources/CodexLens/SettingsWindow.swift`：Mac 设置窗口。
-- `plugin/codex-lens/`：官方格式 Codex 插件，包含查询与配置技能、清单和图标。
+- `Sources/CodexLens/SessionMonitor.swift`：增量日志读取、线性分帧、轮次与今日汇总。
+- `Sources/CodexLens/Pricing.swift`：DeepSeek Flash／Pro 峰谷估算。
+- `Sources/CodexLens/AXBridge.swift`：只读辅助功能定位；固定模式不依赖周期全树扫描。
+- `Sources/CodexLens/OverlayController.swift`：固定透明面板、完成结果与今日估算。
+- `Sources/CodexLens/AppSettings.swift`：只保存显示位置和开关。
+- `Sources/CodexLens/SettingsWindow.swift`：专注版 SwiftUI 设置窗口。
+- `plugin/codex-lens/`：官方格式的 Codex 插件入口、技能与图标。
+- `notify-macos/`：独立通知工具原型。
 
-## 开发与验证
+## 当前限制与后续
 
-```bash
-swift test
-./scripts/build-app.sh
-.build/out/Products/Release/CodexLens --diagnose
-```
+- 继续在真实 Mac 上校准多显示器、全屏、浅色主题、启动台／程序坞遮挡、缩放和连续多轮切换。
+- 把主应用与通知原型重复的 Models、Pricing、SessionMonitor 抽成共享 Swift Package target。
+- 为独立通知工具补齐自己的设置、应用包、签名和发布流程。
+- 若未来 Codex 正式支持宿主 MCP Apps 画布，再评估把查询和轻量卡片迁入官方插件；常驻计时仍以当前原生薄层为基线。
+- 正式分发需要 Developer ID 签名、公证、更新机制及完整安装教程；目前预览包不应冒充官方 Codex 插件。
 
-`--diagnose` 只输出窗口/状态位置、匹配到的线程、可见底栏时间及今日汇总，不输出聊天正文。测试覆盖峰谷时段、缓存 token 计价、格式化、日志增量读取、完成事件去重、Bark 请求与 ntfy 请求。
-
-## 路线图
-
-- 用真实 Mac 界面继续校准实时计时、滚动后的完成费用、深浅主题与多窗口。
-- 可选接入 DeepSeek 账户余额与官方用量接口。
-- 更丰富的弹窗样式、按工作日/窗口是否在前台决定提醒方式。
-- 打包签名、公证、自动更新；准备清楚的 Hub 上架说明与权限披露。
-- Windows 适配。
-
-欢迎通过 GitHub Issues 报告 Codex 版本、macOS 版本、窗口缩放比例与复现步骤；请勿附带含私人对话的日志。
+欢迎通过 GitHub Issues 报告 Codex 版本、macOS 版本、缩放比例与复现步骤。**请勿上传包含私人对话的会话日志、Bark 地址或访问令牌。**
 
 ## License
 

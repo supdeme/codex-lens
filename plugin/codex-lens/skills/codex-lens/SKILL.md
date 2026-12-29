@@ -1,48 +1,37 @@
 ---
 name: codex-lens
-description: Use when the user asks about Codex Lens, today's local estimated Codex spend or tokens, why the elapsed-time or per-reply cost overlay is missing, completion sounds, macOS notifications, persistent popups, or Bark/ntfy pushes to iPhone and Apple Watch.
+description: Use when the user asks about Codex Lens, today's local estimated Codex spend or tokens, the current turn's elapsed time, or why Codex Lens's Mac timer and cost overlay is missing or misplaced.
 ---
 
 # Codex Lens
 
-Codex Lens combines an official-format Codex plugin for discovery, setup guidance and local diagnostics with a native Mac companion app that draws quiet overlays beside Codex's own controls.
+Codex Lens is a lightweight native Mac menu-bar companion plus this official-format Codex plugin entry. The companion reads local session logs and places click-through timing and cost labels beside the Codex window without modifying Codex.app. This plugin entry handles discovery, setup guidance, and local diagnostics; it does not render an always-on-top overlay itself.
 
-In the v0.2 focused build, only elapsed time, completed-reply cost/tokens and today's estimate are exposed. Alert delivery described below is source-reserved for a separate future notification tool and is dormant in the current app.
+## Query local estimates
 
-## Read local estimates
-
-When the user asks how much this Mac has spent today or whether Codex Lens sees the current turn, run:
+Run the companion's privacy-preserving diagnostic:
 
 ```bash
 "/Applications/Codex Lens.app/Contents/MacOS/CodexLens" --diagnose
 ```
 
-If the app is only in a downloaded build directory, use that path instead. The diagnostic output contains only window position, native status position, matched thread, footer times and today's aggregate. It does not print chat text.
+If the app only exists in a downloaded build directory, use that path instead. The output contains window geometry, native status geometry, the matched thread, footer clock anchors, and today's aggregate. It does not print chat text.
 
-Report the result as a local estimate, not an account balance or official bill. If it says Accessibility is missing, explain that overlays need 系统设置 → 隐私与安全性 → 辅助功能 permission; the diagnostic and statistics can still work without drawing overlays when launched from a trusted terminal.
+Report costs as local estimates based on DeepSeek Flash/Pro peak and off-peak public rates. Never call them an account balance or official bill.
 
-## Open settings and install
+## Explain the display boundary
 
-To open the visible settings window:
+- The menu-bar companion is required for the live timer, fixed per-turn receipt, today's estimate, and optional placement controls.
+- Codex does not currently expose a public native slot for arbitrary third-party overlays. A skill or plugin manifest alone cannot place persistent UI over the Codex desktop window.
+- Accessibility permission lets the optional inline and below-status placements read native control positions. Window-fixed timing is driven by local logs and the compositor window frame.
+- If the companion is missing or the diagnostic cannot find Codex, explain how to open `Codex Lens.app` and check its status. Do not suggest editing or re-signing the Codex application.
 
-```bash
-open -a "Codex Lens"
-```
+## Installation guidance
 
-The companion is a universal Mac app for macOS 13+. Download it from the repository's GitHub Releases, unzip it, place `Codex Lens.app` in Applications, and open it once. It is currently ad-hoc signed and not notarized, so explain the one-time Finder right-click → Open step if Gatekeeper blocks it.
+The universal Mac build supports macOS 13 or later. Install `Codex Lens.app` in Applications and open it once. Preview builds are ad-hoc signed and not notarized; if Gatekeeper blocks the first launch, use Finder's right-click → Open after confirming the download came from this repository.
 
-Do not claim the companion can be embedded into Codex's native message toolbar. It uses read-only macOS Accessibility positions and click-through overlay windows because Codex has no public footer slot.
+## Privacy and separate tools
 
-## Notifications and phone or watch pushes
+The companion reads only `~/.codex/sessions/**/*.jsonl` without modifying Codex logs. It has no telemetry, account system, or cloud database. The main app does not play sounds, show completion popups, send macOS notifications, or push to a phone.
 
-- Built-in sounds: 清脆·叮, 柔和·叮, 短促·嗒, 清亮·水滴, 轻弹·啵, 悠长·号角, 低沉·咚, plus a custom audio file.
-- In-app popup durations include timed choices and “直到我操作”. A persistent card disappears after clicking it or using another app again.
-- macOS system notifications cover background, lock screen and other foreground apps.
-- Bark on iPhone is the recommended path to Apple Watch haptic reminders. The user must install Bark, allow notifications and paste their own `https://api.day.app/<key>` address in Codex Lens settings. Never invent or expose a device key.
-- ntfy is the cross-platform alternative and requires the user's own Topic URL and optional token.
-
-Only guide or test after the user supplies their own address. A remote notification contains the fixed completion title, shortened thread title, elapsed time, estimated cost and token count; it does not send chat bodies.
-
-## Privacy and accuracy
-
-The companion reads local `~/.codex/sessions/**/*.jsonl` without writing Codex logs and has no telemetry. Costs use local token usage and DeepSeek peak/off-peak public rates; label them as estimates. Never present them as reconciled account charges.
+Completion alerts belong to the separate prototype under `notify-macos/` in the same repository. It is not bundled into the main app and is not launched by it; do not present it as required for timing or cost display.

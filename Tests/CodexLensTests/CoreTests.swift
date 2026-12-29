@@ -76,23 +76,90 @@ final class CoreTests: XCTestCase {
         XCTAssertEqual(emitted?.durationMs, 30000)
     }
 
-    func testBarkRequestAcceptsPastedURL() throws {
-        let config = PhonePushConfiguration(provider: "bark", barkURL: "https://api.day.app/abc123/hello/world")
-        let req = try RemoteNotifier.request(title: "Codex 回答已完成", body: "time · cost", configuration: config)
-        XCTAssertEqual(req.url?.absoluteString, "https://api.day.app/push")
-        XCTAssertEqual(req.httpMethod, "POST")
-        let json = try XCTUnwrap(JSONSerialization.jsonObject(with: XCTUnwrap(req.httpBody)) as? [String: Any])
-        XCTAssertEqual(json["device_key"] as? String, "abc123")
-        XCTAssertEqual(json["title"] as? String, "Codex 回答已完成")
-        XCTAssertEqual(json["level"] as? String, "timeSensitive")
+    func testLargeMostlyIrrelevantHistoryScansLinearlyAndKeepsRelevantRecords() throws {
+        let fm = FileManager.default
+        let root = fm.temporaryDirectory.appendingPathComponent("codex-lens-large-history-\(UUID().uuidString)", isDirectory: true)
+        defer { try? fm.removeItem(at: root) }
+        let day = root.appendingPathComponent("2026/12/29", isDirectory: true)
+        try fm.createDirectory(at: day, withIntermediateDirectories: true)
+        let file = day.appendingPathComponent("rollout-2026-12-29T09-00-00-large.jsonl")
+
+        let filler = String(repeating: "x", count: 180)
+        let irrelevant = "{\"type\":\"response_item\",\"payload\":{\"type\":\"message\",\"content\":\"\(filler)\"}}\n"
+        let thread = "thread-large"
+        let prefix = [
+            "{\"type\":\"session_meta\",\"payload\":{\"id\":\"\(thread)\"}}",
+            "{\"type\":\"event_msg\",\"payload\":{\"type\":\"task_started\",\"turn_id\":\"t1\",\"root_turn_id\":\"t1\",\"started_at\":1000}}",
+        ].joined(separator: "\n") + "\n"
+        let suffix = [
+            "{\"timestamp\":\"2026-12-29T01:00:00.000Z\",\"type\":\"token_usage_record\",\"payload\":{\"root_turn_id\":\"t1\",\"model\":\"deepseek-flash\",\"usage\":{\"input_tokens\":1000,\"cached_input_tokens\":800,\"output_tokens\":100,\"total_tokens\":1100}}}",
+            "{\"type\":\"event_msg\",\"payload\":{\"type\":\"task_complete\",\"turn_id\":\"t1\",\"root_turn_id\":\"t1\",\"started_at\":1000,\"completed_at\":1060,\"duration_ms\":60000}}",
+        ].joined(separator: "\n") + "\n"
+        let contents = prefix + String(repeating: irrelevant, count: 30_000) + suffix
+        try contents.write(to: file, atomically: true, encoding: .utf8)
+
+        let started = CFAbsoluteTimeGetCurrent()
+        let monitor = SessionMonitor(root: root)
+        let elapsed = CFAbsoluteTimeGetCurrent() - started
+
+        let turn = try XCTUnwrap(monitor.threads[thread]?.completedTurns.first)
+        XCTAssertEqual(turn.usage.total, 1100)
+        XCTAssertEqual(turn.costCNY, 0.001232, accuracy: 1e-10)
+        XCTAssertEqual(turn.durationMs, 60000)
+        XCTAssertLessThan(elapsed, 1.0, "A multi-megabyte history must scan in well under a second on this Mac")
     }
 
-    func testNtfyRequestUsesHeadersAndToken() throws {
-        let config = PhonePushConfiguration(provider: "ntfy", ntfyURL: "https://ntfy.sh/my-topic", ntfyToken: "tk_test")
-        let req = try RemoteNotifier.request(title: "Done", body: "Body", configuration: config)
-        XCTAssertEqual(req.url?.absoluteString, "https://ntfy.sh/my-topic")
-        XCTAssertEqual(req.value(forHTTPHeaderField: "Title"), "Done")
-        XCTAssertEqual(req.value(forHTTPHeaderField: "Authorization"), "Bearer tk_test")
-        XCTAssertEqual(String(data: try XCTUnwrap(req.httpBody), encoding: .utf8), "Body")
+    func testSessionMonitorWaitsForCompleteAppendedLine() throws {
+        let fm = FileManager.default
+        let root = fm.temporaryDirectory.appendingPathComponent("codex-lens-partial-line-\(UUID().uuidString)", isDirectory: true)
+        defer { try? fm.removeItem(at: root) }
+        let day = root.appendingPathComponent("2026/12/29", isDirectory: true)
+        try fm.createDirectory(at: day, withIntermediateDirectories: true)
+        let file = day.appendingPathComponent("rollout-2026-12-29T09-00-00-partial.jsonl")
+        let thread = "thread-partial"
+        let header = "{\"type\":\"session_meta\",\"payload\":{\"id\":\"\(thread)\"}}\n{\"type\":\"event_msg\",\"payload\":{\"type\":\"task_started\",\"turn_id\":\"t1\",\"root_turn_id\":\"t1\",\"started_at\":1000}}\n"
+        let usage = "{\"timestamp\":\"2026-12-29T01:00:00.000Z\",\"type\":\"token_usage_record\",\"payload\":{\"root_turn_id\":\"t1\",\"model\":\"deepseek-flash\",\"usage\":{\"input_tokens\":1000,\"cached_input_tokens\":800,\"output_tokens\":100,\"total_tokens\":1100}}}\n"
+        let usageData = Data(usage.utf8)
+        let split = usageData.count / 2
+        var initial = Data(header.utf8)
+        initial.append(usageData.prefix(split))
+        try initial.write(to: file)
+
+        let monitor = SessionMonitor(root: root)
+        XCTAssertEqual(monitor.threads[thread]?.activeTurn?.usage.total, 0)
+        XCTAssertNil(monitor.threads[thread]?.activeTurn?.completedAt)
+
+        let handle = try FileHandle(forWritingTo: file)
+        try handle.seekToEnd()
+        try handle.write(contentsOf: usageData.suffix(from: split))
+        try handle.close()
+        monitor.refresh()
+
+        let active = try XCTUnwrap(monitor.threads[thread]?.activeTurn)
+        XCTAssertEqual(active.usage.total, 1100)
+        XCTAssertFalse(active.completed)
     }
+
+    func testAppSettingsRoundTripsDisplayChoicesAndLeavesLegacyKeysUntouched() throws {
+        let suite = "CodexLensTests.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        defaults.set(false, forKey: "overlaysEnabled")
+        defaults.set("below", forKey: "timerPlacement")
+        defaults.set(17.0, forKey: "timerOffsetX")
+        defaults.set("legacy-placeholder", forKey: "barkURL")
+
+        let settings = AppSettings(defaults: defaults)
+        XCTAssertFalse(settings.overlaysEnabled)
+        XCTAssertEqual(settings.timerPlacement, "below")
+        XCTAssertEqual(settings.timerOffsetX, 17)
+        XCTAssertEqual(defaults.string(forKey: "barkURL"), "legacy-placeholder")
+
+        settings.overlaysEnabled = true
+        settings.timerOffsetY = -4
+        XCTAssertTrue(defaults.bool(forKey: "overlaysEnabled"))
+        XCTAssertEqual(defaults.double(forKey: "timerOffsetY"), -4)
+        XCTAssertEqual(defaults.string(forKey: "barkURL"), "legacy-placeholder")
+    }
+
 }

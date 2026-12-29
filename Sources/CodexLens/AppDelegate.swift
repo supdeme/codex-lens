@@ -3,20 +3,12 @@ import AppKit
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private let settings = AppSettings()
     private let status = AppStatus()
-    private let soundPlayer = SoundPlayer()
-    private let presenter = NotificationPresenter()
-    private let remoteNotifier = RemoteNotifier()
-    private let systemNotifier = SystemNotifier()
-    // v0.2 focuses on elapsed time and cost. Alert delivery is reserved for the separate
-    // notification companion and stays dormant in this build.
-    private let backgroundAlertsEnabled = false
     private let overlays = OverlayController()
     private var monitor: SessionMonitor!
     private var statusItem: NSStatusItem!
     private var settingsController: SettingsWindowController?
     private var timer: Timer?
     private var dragMonitors: [Any] = []
-    private var latestSnapshot: AXSnapshot?
     private var cachedSnapshot: AXSnapshot?
     private var axScanInFlight = false
     private var needsAXScan = false
@@ -29,21 +21,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             guard let self else { return }
             self.updateToday(self.monitor.totalsForToday())
         }
-        monitor.onCompletion = { [weak self] notice in
-            self?.handleCompletion(notice)
-        }
         updateToday(monitor.totalsForToday())
         setupStatusItem()
         // Fixed-mode timing uses log-backed active turns plus cheap compositor bounds. Other
         // placements need Chromium's Accessibility tree from the start.
         needsAXScan = settings.timerPlacement != "fixed"
         refreshPermission()
-        if backgroundAlertsEnabled && settings.reminderEnabled && settings.systemNotificationsEnabled {
-            systemNotifier.requestAuthorization { [weak self] granted in
-                if !granted { self?.status.message = "macOS 通知未获允许；可在系统设置 → 通知 → Codex Lens 中打开" }
-                self?.refreshNotificationStatus()
-            }
-        }
         if !status.accessibilityTrusted && ProcessInfo.processInfo.environment["CODEX_LENS_HEADLESS"] != "1" {
             AXBridge.requestPermission()
         }
@@ -121,7 +104,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             axScanInFlight = false
             if let fresh {
                 cachedSnapshot = fresh
-                latestSnapshot = fresh
             }
         }
         let window = codexWindowRect(pid: codex.processIdentifier)
@@ -203,55 +185,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         status.today = totals
     }
 
-    private func refreshNotificationStatus() {
-        systemNotifier.authorizationStatus { [weak self] value in self?.status.notificationStatus = value }
-    }
-
-    private func handleCompletion(_ notice: CompletionNotice) {
-        updateToday(monitor.totalsForToday())
-        guard backgroundAlertsEnabled else { return }
-        guard settings.reminderEnabled else { return }
-        if settings.soundEnabled { soundPlayer.play(settings: settings) }
-        let codexForeground = NSWorkspace.shared.frontmostApplication?.bundleIdentifier == "com.openai.codex"
-        if settings.popupEnabled && (codexForeground || !settings.systemNotificationsEnabled) {
-            // Re-read once so positions are fresh even if the completion landed between timer ticks.
-            if let codex = codexApplication(), let snap = AXBridge.snapshot(pid: codex.processIdentifier) { latestSnapshot = snap }
-            presenter.show(notice, duration: settings.popupDuration, codexWindow: latestSnapshot?.window)
-        }
-        if settings.systemNotificationsEnabled && (!codexForeground || !settings.popupEnabled) {
-            systemNotifier.send(notice)
-        }
-        if settings.remoteEnabled {
-            status.message = "正在推送到手机…"
-            remoteNotifier.send(notice, configuration: PhonePushConfiguration(settings: settings)) { [weak self] result in
-                guard let self else { return }
-                switch result {
-                case .success: self.status.message = "已推送到手机，Apple Watch 将按系统设置震动"
-                case .failure(let error): self.status.message = "手机推送失败：\(error.localizedDescription)"
-                }
-            }
-        }
-    }
-
     @objc private func showSettings() {
         if settingsController == nil {
             settingsController = SettingsWindowController(
                 settings: settings,
                 status: status,
-                onPreview: { [weak self] in guard let self else { return }; self.soundPlayer.play(settings: self.settings) },
-                onChoose: { [weak self] in
-                    guard let self, let path = SoundFilePicker.choose() else { return }
-                    self.settings.soundID = "custom"
-                    self.settings.customSoundPath = path
-                },
                 onAccessibility: { [weak self] in self?.accessibilityAction() },
-                onTestRemote: { [weak self] in self?.testRemotePush() },
-                onResetAccessibility: { [weak self] in self?.resetStaleAccessibility() },
-                onNotificationSettings: { [weak self] in self?.openNotificationSettings() }
+                onResetAccessibility: { [weak self] in self?.resetStaleAccessibility() }
             )
         }
         refreshPermission()
-        refreshNotificationStatus()
         settingsController?.present()
     }
 
@@ -281,21 +224,4 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         } catch { status.message = "无法重置权限：\(error.localizedDescription)" }
     }
 
-    private func openNotificationSettings() {
-        if let url = URL(string: "x-apple.systempreferences:com.apple.Notifications-Settings.extension") {
-            NSWorkspace.shared.open(url)
-        }
-        refreshNotificationStatus()
-    }
-
-    private func testRemotePush() {
-        status.message = "正在发送测试推送…"
-        remoteNotifier.sendTest(configuration: PhonePushConfiguration(settings: settings)) { [weak self] result in
-            guard let self else { return }
-            switch result {
-            case .success: self.status.message = "测试推送已发送，请查看手机和 Apple Watch"
-            case .failure(let error): self.status.message = "测试失败：\(error.localizedDescription)"
-            }
-        }
-    }
 }

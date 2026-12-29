@@ -1,92 +1,94 @@
 # Codex Lens 开发交接
 
-> 交接日期：2026-12-29。新对话中的助手请先读本文件，再读 README；实际行为以 `main` 最新提交、测试和已安装的 `/Applications/Codex Lens.app` 为准。
+> 更新时间：2026-12-29。接手时先读本文件与 README，再以最新提交、测试和已安装应用的实际行为为准。上一版交接基线为 `aacc6a7`，v0.4.1 起以本文件记录的新状态为准。
 
-## 一、项目目标与最新决策
+## 一、产品边界
 
-用户的最终优先级是 **Codex Mac 客户端里的实时用时和费用显示**。
+- 最终优先级是 Codex Mac 客户端里的 **实时用时和费用**。
+- 按下回车后显示本轮已经等待多久；每轮结束稳定保留 `上一轮 ¥… · … tokens`，下一轮开始切回计时。
+- 默认 **窗口固定位置**，放在标题栏中、今日估算左侧。Codex 在“正在思考／正在执行／命令已运行”之间切换时，固定计时不跟随瞬态控件，不移动、不闪烁、不重叠。
+- 今日估算在标题栏右侧；可选位置仍保留“状态右侧”“状态下方”与水平、垂直微调。
+- 主应用不播放声音、不显示完成弹窗、不请求系统通知、不读取 Bark/ntfy 凭据。这些只属于 `notify-macos/`，除非用户明确改变方向，不要放回主 target。
+- 坚持 Mac 优先、本地只读日志、低资源、不改 Codex 应用包或签名。
 
-- 按下回车后，在本轮运行期间持续显示已经等待多久。
-- 每轮结束后，必须稳定显示这一轮的估算价格和 token，不能因为“正在思考／正在执行”控件切换、长对话或滚动而消失。
-- 计时默认使用 **窗口固定位置**，不再贴着状态控件；当前固定在标题栏中、今日估算左边的空白区。
-- 可选位置仍有“状态右侧”“状态下方”，并提供水平、垂直微调。
-- 今日估算显示在标题栏右侧。
-- 通知提醒已经不再属于主应用：当前主应用不响铃、不弹窗、不发系统通知、不推手机。通知功能放到同仓库 `notify-macos/`，后续作为独立 `Codex Lens Notify` 继续开发。
-- 所有项目与后续应用都计划放在同一个 GitHub 仓库：<https://github.com/supdeme/codex-lens>。
+## 二、v0.4.1 已完成
 
-最新发布是 `v0.4.0`（Prerelease）：<https://github.com/supdeme/codex-lens/releases/tag/v0.4.0>。
+### 冷启动与内存
 
-## 二、当前已经实现
+根因已经由 `sample` 和对照测试确认，不是单纯的 Swift 冷加载：
 
-### 主应用 Codex Lens
+1. `SessionMonitor` 启动时同步读取全部 rollout。旧实现把整个追加块放进 `Data`，每拆一行都从头部 `removeSubrange`，造成近似二次方的内存搬移并解码所有聊天行。启动 12 秒时仍接近 100% CPU，累计约 11.8 CPU 秒。
+2. 旧 `AppDelegate` 在实例化阶段创建 `SystemNotifier`、旧 presenter 等失效对象，启动即触碰 `UserNotifications`。
+3. 已改为固定 1 MiB 原生缓冲的流式读取、移动索引线性分帧、只对四类相关记录做 JSON 解码，并在处理后归还有明确所有权的字符串。
+4. 已移除主 target 的 `NotificationPresenter.swift`、`RemoteNotifier.swift`、`SystemNotifier.swift`；`AppSettings` 只读写显示设置，不再访问 Keychain。
 
-- 原生 macOS 菜单栏伴随应用，不是官方 Codex 插件；不修改 Codex 应用包或签名。
-- Swift 源码在 `Sources/CodexLens/`，当前 universal（arm64 + x86_64），最低 macOS 13。
-- 只读 `$HOME/.codex/sessions/YYYY/MM/DD/rollout-*.jsonl`，增量解析 `task_started`、`task_complete`、`token_usage_record`。
-- 用日志里的 `started_at` 计算本轮用时，不依赖状态控件是否还在。
-- 状态切换时固定位置不闪、不移动；窗口拖动时通过全局鼠标事件跟随，松手停止。
-- 每轮结束在固定位置显示 `上一轮 ¥0.xxxx · x.xxM tokens`，保留到下一轮开始。这是保证可见的主要费用结果。
-- 原生回答底栏恰好可被辅助功能定位时，仍可附加行内费用；但这不是每轮结果能否显示的必要条件。
-- DeepSeek Flash／Pro 按北京时间峰谷价估算；估算不是供应商最终账单。
-- 今日估算汇总所有本机会话中今天的 `token_usage_record`。
+同一台 Mac、同一批 7 个 rollout、约 109 MiB 历史的 headless 复测：新实现累计 CPU 约 0.85–0.90 秒、约 1 秒后回到空闲，稳定物理内存足迹约 38 MB。正常显示设置页或 Codex 可见时，RSS 还会包含按需加载的 UI 资源和共享框架，不要把它与 footprint 混为一谈。
 
-### 独立通知源码 Codex Lens Notify
+### 测试与通知拆分
 
-- 位于 `notify-macos/`，有独立 `Package.swift` 和 `main.swift`。
-- `swift build --package-path notify-macos -c release` 已验证通过。
-- 菜单栏服务原型：监听轮次完成，按保存的开关注册声音、系统通知、应用内卡片和 Bark/ntfy。
-- 目前是拆分后的第一阶段源码，还没有自己的完整设置窗口、正式 `.app`、签名、安装包或发布。主应用不会启动它。
-- 告警实现与共享代码目前有一部分是从主应用复制出来的副本，后续应抽成共享 Swift Package target，避免双份维护。
+- 主测试 8 项，通知测试 2 项。新增 30,000 行／约 7 MB 无关历史的性能回归：旧实现 13.15 秒，新实现约 0.06 秒。
+- `notify-macos/` 已有自己的测试 target；Bark URL 解析、ntfy 头与令牌测试已经从主 target 迁入。
+- 通知原型仍复制了 Models、Pricing、SessionMonitor；这是下一项结构性债务。
 
 ### 插件入口
 
-- `plugin/codex-lens/` 是官方格式的 Codex 插件清单、图标和 `codex-lens` 技能源码，目前主要做本地诊断、安装/配置引导。
-- 还没有提交到官方 Hub。正式提交需要补齐上架文案、权限披露、公证后的安装包和 Hub 规则核对。
+`plugin/codex-lens/` 是官方格式的清单、图标与技能，用于查询本机估算、安装引导和 `--diagnose` 诊断。它 **不是** 实时窗口叠加的渲染器。
+
+目前官方插件可打包技能、MCP 工具、钩子与资源；其中可选的 MCP Apps UI 由宿主支持情况决定，官方快速入门把该可选 UI 指向 ChatGPT。Codex Mac 客户端还没有公开的常驻原生叠加槽。因此“只安装一个纯插件，就在 Codex 客户端上始终显示任意悬浮 UI”目前不能作为已支持能力承诺；在不改 Codex 的前提下，轻量原生伴随程序仍是清晰方案。
+
+### v0.4.1 实机验收记录
+
+- 在 macOS 27.2、Codex 主窗口 `(130,86) 1280×820` 上安装 v0.4.1。真实运行中的本轮计时连续采样固定于 `(910,96) 99×22`，今日估算固定于 `(1136,96)`；本轮跨越多次思考／工具执行，坐标与尺寸未跳动。
+- 用真实鼠标拖动事件把窗口移到 `(210,136)`：两个薄层在拖动过程中跟随，松手后落在 `x+780/y+10` 与右对齐位置；再拖回 `(130,86)` 后恢复原坐标。该脚本和合成夹具只在忽略的 `work/` 中，不提交私人日志或自动化脚本。
+- 把 Codex 窗口缩到 `1100×700` 后，计时移到 `(730,96)`、今日估算移到 `(960,96)`，仍按右边界锚定且不重叠；恢复 `1280×820` 后回到 `(910,96)` 与 `(1136,96)`。
+- 使用隔离的临时 HOME 与纯合成记录验证完成态：结果条在 `(910,96)` 稳定显示 `上一轮 ¥0.18 · 8.87M tokens`，三秒采样不消失；追加下一轮 `task_started` 后，同一锚点切回计时宽度。测试未写入真实 `~/.codex`，也未读取真实通知凭据。
+- CUA 实际窗口截图与 AX 文本确认精简设置页布局正常，只有叠加开关、位置、微调、结果条和今日估算；旧权限仍显示“已取得权限”。系统设置授权没有被重置。
+- 当前系统没有可由 `open -a Launchpad` 启动的 Launchpad.app；已验证 Codex 失去前台时薄层会隐藏，且面板层级为 `.floating`，低于 Dock／系统覆盖层。后续若系统提供可复现入口，再补一次可视遮挡截图。
+- 同轮正在运行时无法等待它自行结束来验收真实完成瞬间，因此完成态使用上述隔离合成夹具；真实活动轮次验证了计时、拖动、缩放与恢复。
 
 ## 三、关键文件
 
 | 文件 | 责任 |
 | --- | --- |
-| `Sources/CodexLens/AppDelegate.swift` | 菜单栏生命周期、1 秒节拍、当前线程选择、叠加层调度 |
-| `Sources/CodexLens/SessionMonitor.swift` | 只读增量解析日志、聚合每轮 token/费用/时间、完成事件 |
-| `Sources/CodexLens/Pricing.swift` | DeepSeek 峰谷价与费用估算 |
-| `Sources/CodexLens/OverlayController.swift` | 固定计时、上一轮结果、今日估算、原生底栏费用薄层 |
-| `Sources/CodexLens/AppSettings.swift` | UserDefaults 设置；钥匙串中的通知凭据仍保留但主应用不触发通知 |
-| `Sources/CodexLens/SettingsWindow.swift` | 当前专注版设置；通知卡片已从界面移除 |
-| `Sources/CodexLens/NotificationPresenter.swift` | 旧通知卡片实现；主应用当前不调用 |
-| `Sources/CodexLens/SystemNotifier.swift`、`RemoteNotifier.swift`、`SoundPlayer` | 旧通知实现，留给独立工具迁移/清理 |
-| `notify-macos/` | 拆分出的独立通知原型 |
-| `Tests/CodexLensTests/CoreTests.swift` | 7 项核心测试 |
-| `scripts/build-app.sh` | universal release 构建、临时签名、zip |
+| `Sources/CodexLens/SessionMonitor.swift` | 原生只读流、线性分帧、增量解析、轮次与今日汇总 |
+| `Sources/CodexLens/Pricing.swift` | DeepSeek Flash／Pro 峰谷估算 |
+| `Sources/CodexLens/AppDelegate.swift` | 菜单栏、1 秒节拍、线程选择、拖动跟随 |
+| `Sources/CodexLens/OverlayController.swift` | 固定计时、上一轮结果、今日估算、可选底栏标签 |
+| `Sources/CodexLens/AppSettings.swift` | 只持久化显示开关、位置和偏移 |
+| `Sources/CodexLens/SettingsWindow.swift` | 专注版设置；无提醒、推送、音频 UI |
+| `Sources/CodexLens/AXBridge.swift` | 只读辅助功能定位，供非固定位置与可选底栏使用 |
+| `Tests/CodexLensTests/CoreTests.swift` | 定价、格式、增量轮次、部分行、大历史性能、设置持久化 |
+| `notify-macos/` | 独立通知原型及独立测试 |
+| `plugin/codex-lens/` | Codex 查询／诊断入口 |
+| `scripts/build-app.sh` | universal release、ad-hoc 稳定标识签名、zip 与 SHA-256 |
 
-## 四、构建与验证
+## 四、构建与验收
 
 ```bash
-cd /Users/yangziyou/Documents/Codex/2026-12-28/new-chat-4/codex-lens
-swift test                         # 最近一次：7 tests, 0 failures
-./scripts/build-app.sh             # dist/Codex Lens.app + universal zip
+swift test
+swift test --package-path notify-macos
 swift build --package-path notify-macos -c release
+./scripts/build-app.sh
 "/Applications/Codex Lens.app/Contents/MacOS/CodexLens" --diagnose
 ```
 
-当前打包脚本用 ad-hoc 签名，但指定要求为稳定的 `identifier "com.supdeme.codexlens"`，避免每次重编都使辅助功能授权失效。安装位置固定为 `/Applications/Codex Lens.app`。这是预览方案，正式分发应换成 Developer ID 签名与 Apple 公证。
+发布前检查：
 
-## 五、已知问题与下一步优先级
+- 测试全部通过，universal 二进制包含 arm64 与 x86_64。
+- 冷启动分别在空历史和真实历史下看累计 CPU、空闲 CPU、footprint 与 RSS。
+- 完全退出重开，确认固定计时只在标题栏位置增长；长状态变化不移动；拖动跟手；启动台／程序坞盖住叠加层；每轮结束切到“上一轮价格与 token”，下一轮恢复计时；缩放下不截断。
+- 保留用户设置和既有 macOS 权限。项目当前使用稳定指定的 ad-hoc 签名，未公证；升级安装时不要随意改变 bundle id 或签名要求。
 
-1. **先做冷启动性能。** v0.4.0 稳定空闲后实测 CPU 约 0.4%–1.1%，内存约 180 MB；但应用刚启动的前若干秒 CPU 仍会很高，活动监视器累计平均值不会立刻下降。优先用 Instruments/`sample` 查清是 Swift framework 冷加载、设置页首次 SwiftUI 布局还是其他初始化，并争取让常驻程序冷启动也保持低占用。
-2. **验证 v0.4.0 实机行为。** 完全退出重开，确认：实时计时只在固定标题栏位置增长；长状态不重叠；拖动跟手；启动台/程序坞会盖住计时；每轮完成能从计时切到“上一轮价格”，下一轮恢复计时。
-3. **彻底清除主应用的旧通知代码。** 当前用 `backgroundAlertsEnabled = false` 停用，旧文件仍编译进主 target。完成迁移后从主 target 删除声音、弹窗、系统通知、Bark/ntfy 字段和设置死代码，减小二进制与启动成本。
-4. **把通知源码做成真正独立应用。** 给 `Codex Lens Notify` 增加完整设置窗口、Bark 配对教程、测试按钮、稳定的更新/权限流程，再做 `.app`、签名和发布。
-5. **抽取共享核心。** `Models`、`Pricing`、`SessionMonitor` 目前在两个 target 中是副本；抽成共享 target，并确保仍可跨平台移植。
-6. **费用准确性。** 现在只按 DeepSeek Flash/Pro 公开单价估算，缓存输入按 input 子集计算；以后应核对实际账单、不同模型路由、失败/重试 usage 和峰谷边界。
-7. **访问方式。** 固定模式依赖日志与 CGWindow 位置，不依赖 Codex ChatGPT.app 内部的易变界面元素；可选的右侧/下方模式仍依赖辅助功能树，长对话时可能昂贵且不稳定，不要再把它变回默认。
-8. **正式分发。** 申请 Developer ID、公证、自动更新；补全 Hub 介绍、截图、权限说明、隐私与安装教程。Bark/Apple Watch 尚未用真实设备完成端到端验证。
+## 五、下一步优先级
 
-## 六、给下一位助手的建议
+1. 在真实 Mac 界面完成连续多轮、拖动、启动台、缩放、浅色主题与多显示器验收；发现视觉问题先写可复现记录再改定位。
+2. 抽出共享 Swift Package target，消除主应用和 `notify-macos` 的 Models、Pricing、SessionMonitor 副本，并保留两个测试入口。
+3. 给 `notify-macos` 做独立设置、应用包、签名与发布；它仍不属于主应用。
+4. 评估插件能承担的更轻入口，例如按需 MCP 查询或未来宿主正式支持的 MCP Apps 卡片；不要把未验证的宿主 UI 支持写成现有能力。
+5. Developer ID、公证、更新机制、安装教程和隐私披露。申请凭据与发布账号需要用户本人参与，不要伪造签名或公证结果。
 
-- 先运行 `git status`、`swift test` 和 `git log --oneline -10` 确认工作区。
-- 不要重新加入主应用的响铃、弹窗或推送，除非用户明确改变优先级；这些属于 `notify-macos/`。
-- 不要把完整辅助功能树扫描放回 1 秒定时器、后台线程或每个鼠标事件；历史实测会把一个核心打满。
-- 修改计时定位时先保证“窗口固定”，再考虑跟随状态的装饰模式。
-- 每次发布继续更新版本号、README、GitHub Release，并保留安装包 SHA-256。
+## 六、约束
 
+- 不提交密钥、Bark 地址、ntfy 令牌、Codex 会话日志或私人聊天。
+- 不把完整辅助功能树扫描放回每秒定时器、后台线程或每次鼠标事件；固定模式只读日志和窗口边界。
+- 改行为先写会失败的测试，再最小实现并验证。每组改动更新 README／HANDOFF，提交并推 GitHub；发布时更新版本、zip 与 SHA-256。

@@ -3,6 +3,7 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
+VERSION="0.4.1"
 
 echo "Building universal macOS binary (arm64 + x86_64)…"
 swift build -c release --arch arm64 --arch x86_64 >/dev/null
@@ -17,11 +18,13 @@ chmod +x "$APP/Contents/MacOS/CodexLens"
 
 codesign --force --sign - --requirements '=designated => identifier "com.supdeme.codexlens"' "$APP" >/dev/null
 
-ARCHIVE="$ROOT/dist/Codex-Lens-0.4.0-macOS-universal.zip"
+ARCHIVE="$ROOT/dist/Codex-Lens-${VERSION}-macOS-universal.zip"
 mkdir -p "$ROOT/dist"
 ditto -c -k --sequesterRsrc --keepParent "$APP" "$ARCHIVE"
+(cd "$ROOT/dist" && shasum -a 256 "Codex-Lens-${VERSION}-macOS-universal.zip" > "Codex-Lens-${VERSION}-SHA256.txt")
 
 echo "App:   $APP"
 echo "Zip:   $ARCHIVE"
+echo "SHA:   $(cat "$ROOT/dist/Codex-Lens-${VERSION}-SHA256.txt")"
 file "$APP/Contents/MacOS/CodexLens"
 codesign --verify --deep --strict "$APP" && echo "Signature: ad-hoc, verified"
