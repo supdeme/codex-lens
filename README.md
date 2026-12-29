@@ -2,7 +2,7 @@
 
 > 给 Codex Mac 客户端用的轻量伴随应用：把本轮实时用时、每条回答的估算费用与 token，贴在原生界面旁边；回答结束后还可以响铃、弹窗，或把提醒推送到 iPhone 与 Apple Watch。
 
-**状态：`v0.1.5` Mac 预览版。** 仓库同时包含一个官方格式的 Codex 插件入口（`plugin/codex-lens`）和真正负责界面叠加的 Mac 原生伴随程序。它是非官方、开源、本地优先的实验项目，没有修改 Codex 应用包或其签名。
+**状态：`v0.1.6` Mac 预览版。** 仓库同时包含一个官方格式的 Codex 插件入口（`plugin/codex-lens`）和真正负责界面叠加的 Mac 原生伴随程序。它是非官方、开源、本地优先的实验项目，没有修改 Codex 应用包或其签名。
 
 ![实时用时与费用标注概念图](docs/assets/timer-running.png)
 
@@ -23,7 +23,7 @@
 
 ### 直接下载
 
-从本仓库的 Releases 下载 `Codex-Lens-0.1.5-macOS-universal.zip`，解压后把 `Codex Lens.app` 放进“应用程序”。
+从本仓库的 Releases 下载 `Codex-Lens-0.1.6-macOS-universal.zip`，解压后把 `Codex Lens.app` 放进“应用程序”。
 
 这是 **ad-hoc 签名、尚未经过 Apple 公证的预览包**。如果 macOS 第一次阻止打开，可在 Finder 中对应用点右键 →“打开”；或者在确认来源是本仓库后，仅对这个应用移除下载隔离标记：
 

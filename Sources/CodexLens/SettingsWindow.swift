@@ -186,9 +186,10 @@ struct LensSettingsView: View {
                         Text("显示位置").font(.system(size: 11)).foregroundStyle(Color.lensMuted)
                         Spacer()
                         Picker("", selection: $settings.timerPlacement) {
+                            Text("固定位置").tag("fixed")
                             Text("状态右侧").tag("inline")
                             Text("状态下方").tag("below")
-                        }.labelsHidden().pickerStyle(.segmented).frame(width: 220)
+                        }.labelsHidden().pickerStyle(.segmented).frame(width: 300)
                     }
                     HStack(spacing: 9) {
                         Text("左右微调").font(.system(size: 10.5)).foregroundStyle(Color.lensMuted).frame(width: 52, alignment: .leading)
@@ -200,7 +201,7 @@ struct LensSettingsView: View {
                         Slider(value: $settings.timerOffsetY, in: -30...50, step: 1).tint(Color(red: 0.40, green: 0.73, blue: 0.59))
                         Text(String(format: "%+.0f pt", settings.timerOffsetY)).font(.system(size: 10, design: .monospaced)).foregroundStyle(Color.lensMuted).frame(width: 55, alignment: .trailing)
                     }
-                    Text("右侧模式使用固定起点，切换“正在思考”和运行命令时不会左右乱跳。")
+                    Text("推荐“固定位置”：只跟随 Codex 窗口，不跟随状态文字；切换思考和运行命令时位置完全不动。")
                         .font(.system(size: 9.5)).foregroundStyle(Color.lensMuted.opacity(0.82))
                 }
                 .padding(.leading, 43).padding(.trailing, 14).padding(.bottom, 12)

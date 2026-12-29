@@ -73,7 +73,13 @@ final class OverlayController {
             // the second-line placement or fine-tune either preset in Settings.
             let baseX: CGFloat
             let baseY: CGFloat
-            if settings.timerPlacement == "below" {
+            if settings.timerPlacement == "fixed" {
+                // Window-fixed mode is intentionally independent of every transient status
+                // element. It stays in the blank area of the activity row while Codex swaps
+                // labels, buttons, command counts and spinners above us.
+                baseX = snapshot.window.x + 620
+                baseY = snapshot.window.maxY - 178
+            } else if settings.timerPlacement == "below" {
                 baseX = status.x + 24
                 baseY = status.maxY + 2
             } else {

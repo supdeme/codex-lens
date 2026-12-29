@@ -58,7 +58,7 @@ final class AppSettings: ObservableObject {
         overlaysEnabled = defaults.object(forKey: "overlaysEnabled") as? Bool ?? true
         completedBadgesEnabled = defaults.object(forKey: "completedBadgesEnabled") as? Bool ?? true
         liveTimerEnabled = defaults.object(forKey: "liveTimerEnabled") as? Bool ?? true
-        timerPlacement = defaults.string(forKey: "timerPlacement") ?? "inline"
+        timerPlacement = defaults.string(forKey: "timerPlacement") ?? "fixed"
         timerOffsetX = defaults.object(forKey: "timerOffsetX") as? Double ?? 0
         timerOffsetY = defaults.object(forKey: "timerOffsetY") as? Double ?? 0
         hudEnabled = defaults.object(forKey: "hudEnabled") as? Bool ?? true
