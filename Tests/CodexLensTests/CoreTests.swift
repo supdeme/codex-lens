@@ -1,3 +1,4 @@
+import AppKit
 import XCTest
 @testable import CodexLens
 @testable import CodexLensCore
@@ -27,8 +28,15 @@ final class CoreTests: XCTestCase {
         XCTAssertEqual(LensFormat.cost(1.234), "¥1.23")
         XCTAssertEqual(LensFormat.compactTokens(12_436), "12.4K")
         XCTAssertEqual(LensFormat.compactTokens(8_869_626), "8.87M")
+        XCTAssertEqual(LensFormat.tokens(8_869_626, style: .chinese), "887万")
+        XCTAssertEqual(LensFormat.tokens(402_000_000, style: .chinese), "4.02亿")
+        XCTAssertEqual(LensFormat.tokens(12_436, style: .chinese), "1.24万")
+        XCTAssertEqual(LensFormat.tokens(8_870_000, style: .full), "8,870,000")
+        XCTAssertEqual(LensFormat.cost(0.0824, unit: .code), "CNY 0.0824")
         XCTAssertEqual(LensFormat.elapsed(65), "01:05")
         XCTAssertEqual(LensFormat.elapsed(3661), "1:01:01")
+        XCTAssertEqual(LensFormat.duration(125_000, style: .chinese), "2分5秒")
+        XCTAssertEqual(LensFormat.duration(125_000, style: .clock), "02:05")
     }
 
     func testCompletedTurnSummaryAlwaysIncludesPriceAndTokens() {
@@ -36,6 +44,33 @@ final class CoreTests: XCTestCase {
             LensFormat.completedTurn(cost: 0.0824, tokens: 12_436),
             "上一轮 ¥0.0824 · 12.4K tokens"
         )
+    }
+
+    func testThemePaletteRoundTripAndNeutralPreset() {
+        let blue = ThemePalette(hex: "#66C7FF")
+        XCTAssertEqual(blue.hex, "#66C7FF")
+        XCTAssertFalse(blue.isNeutral)
+        let clear = ThemePalette(hex: "#F2F5F5")
+        XCTAssertEqual(clear.hex, "#F2F5F5")
+        XCTAssertTrue(clear.isNeutral)
+        XCTAssertEqual(ThemePalette(hex: "not-a-color").hex, ThemePalette.mint.hex)
+    }
+
+    func testCustomIconNormalizationProducesA1024RoundedTransparentPNG() throws {
+        let sourceRep = try XCTUnwrap(NSBitmapImageRep(
+            bitmapDataPlanes: nil, pixelsWide: 32, pixelsHigh: 32,
+            bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
+            colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0
+        ))
+        for y in 0..<32 { for x in 0..<32 { sourceRep.setColor(NSColor(calibratedRed: 0.2, green: 0.5, blue: 0.9, alpha: 1), atX: x, y: y) } }
+        let sourcePNG = try XCTUnwrap(sourceRep.representation(using: .png, properties: [:]))
+        let source = try XCTUnwrap(NSImage(data: sourcePNG))
+        let normalized = try XCTUnwrap(AppIconStore.normalizedPNG(from: source))
+        let result = try XCTUnwrap(NSBitmapImageRep(data: normalized))
+        XCTAssertEqual(result.pixelsWide, 1024)
+        XCTAssertEqual(result.pixelsHigh, 1024)
+        XCTAssertLessThan(try XCTUnwrap(result.colorAt(x: 2, y: 2)).alphaComponent, 0.05)
+        XCTAssertGreaterThan(try XCTUnwrap(result.colorAt(x: 512, y: 512)).alphaComponent, 0.95)
     }
 
     func testSessionMonitorReadsHistoryAndEmitsOnlyNewCompletions() throws {
@@ -188,6 +223,11 @@ final class CoreTests: XCTestCase {
         defer { defaults.removePersistentDomain(forName: suite) }
         defaults.set(false, forKey: "overlaysEnabled")
         defaults.set(false, forKey: "overlayGlassBackgroundEnabled")
+        defaults.set("chinese", forKey: "tokenUnit")
+        defaults.set("code", forKey: "costUnit")
+        defaults.set("clock", forKey: "durationStyle")
+        defaults.set("#66C7FF", forKey: "themeHex")
+        defaults.set(0.75, forKey: "glassTransparency")
         defaults.set("below", forKey: "timerPlacement")
         defaults.set(17.0, forKey: "timerOffsetX")
         defaults.set("legacy-placeholder", forKey: "barkURL")
@@ -195,15 +235,29 @@ final class CoreTests: XCTestCase {
         let settings = AppSettings(defaults: defaults)
         XCTAssertFalse(settings.overlaysEnabled)
         XCTAssertFalse(settings.overlayGlassBackgroundEnabled)
+        XCTAssertEqual(settings.tokenUnit, .chinese)
+        XCTAssertEqual(settings.costUnit, .code)
+        XCTAssertEqual(settings.durationStyle, .clock)
+        XCTAssertEqual(settings.themeHex, "#66C7FF")
+        XCTAssertEqual(settings.glassTransparency, 0.75)
         XCTAssertEqual(settings.timerPlacement, "below")
         XCTAssertEqual(settings.timerOffsetX, 17)
         XCTAssertEqual(defaults.string(forKey: "barkURL"), "legacy-placeholder")
 
         settings.overlaysEnabled = true
         settings.overlayGlassBackgroundEnabled = true
+        settings.tokenUnit = .full
+        settings.durationStyle = .chinese
+        settings.themeHex = "#B49CFF"
+        settings.glassTransparency = 0.8
         settings.timerOffsetY = -4
         XCTAssertTrue(defaults.bool(forKey: "overlaysEnabled"))
         XCTAssertTrue(defaults.bool(forKey: "overlayGlassBackgroundEnabled"))
+        XCTAssertEqual(defaults.string(forKey: "tokenUnit"), "full")
+        XCTAssertEqual(defaults.string(forKey: "costUnit"), "code")
+        XCTAssertEqual(defaults.string(forKey: "durationStyle"), "chinese")
+        XCTAssertEqual(defaults.string(forKey: "themeHex"), "#B49CFF")
+        XCTAssertEqual(defaults.double(forKey: "glassTransparency"), 0.8)
         XCTAssertEqual(defaults.double(forKey: "timerOffsetY"), -4)
         XCTAssertEqual(defaults.string(forKey: "barkURL"), "legacy-placeholder")
     }

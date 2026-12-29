@@ -3,7 +3,7 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
-VERSION="0.6.0"
+VERSION="0.7.0"
 
 echo "Building universal macOS binary (arm64 + x86_64)…"
 swift build -c release --arch arm64 --arch x86_64 >/dev/null

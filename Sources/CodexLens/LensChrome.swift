@@ -31,6 +31,25 @@ enum LensChrome {
         LensOverlayChromeView(glassLabel: glassLabel, plainLabel: plainLabel)
     }
 
+    static func updateSettingsGlass(_ backdrop: NSView, transparency: Double) {
+        let t = min(max(transparency, 0), 1)
+        if #available(macOS 26.0, *), let glass = backdrop as? NSGlassEffectView {
+            glass.tintColor = NSColor(
+                srgbRed: 0.055,
+                green: 0.12,
+                blue: 0.105,
+                alpha: 0.04 + 0.55 * (1 - t)
+            )
+        } else if let fallback = backdrop as? NSVisualEffectView {
+            fallback.layer?.backgroundColor = NSColor(
+                srgbRed: 0.055,
+                green: 0.12,
+                blue: 0.105,
+                alpha: 0.10 + 0.30 * (1 - t)
+            ).cgColor
+        }
+    }
+
     private static func pin(_ child: NSView, to parent: NSView) {
         child.translatesAutoresizingMaskIntoConstraints = false
         NSLayoutConstraint.activate([
@@ -74,6 +93,22 @@ final class LensOverlayChromeView: NSView {
         showsBackdrop = show
         glassBackdrop.isHidden = !show
         plainLabel.isHidden = show
+    }
+
+    func setGlassTransparency(_ transparency: Double) {
+        let t = min(max(transparency, 0), 1)
+        if #available(macOS 26.0, *), let glass = glassBackdrop as? NSGlassEffectView {
+            glass.tintColor = NSColor(
+                srgbRed: 0.10,
+                green: 0.27,
+                blue: 0.24,
+                alpha: 0.03 + 0.30 * (1 - t)
+            )
+        }
+        if let finish = glassBackdrop.subviews.first(where: { $0 is OverlayGlassFinishView }) as? OverlayGlassFinishView {
+            finish.strength = CGFloat(0.20 + 0.80 * (1 - t))
+            finish.needsDisplay = true
+        }
     }
 
     private static func makeGlassBackdrop(label: NSTextField) -> NSView {
@@ -121,6 +156,8 @@ final class LensOverlayChromeView: NSView {
 }
 
 private final class OverlayGlassFinishView: NSView {
+    var strength: CGFloat = 0.72
+
     override func draw(_ dirtyRect: NSRect) {
         guard let context = NSGraphicsContext.current?.cgContext else { return }
         context.saveGState()
@@ -128,23 +165,23 @@ private final class OverlayGlassFinishView: NSView {
         body.addClip()
 
         let gloss = NSGradient(colorsAndLocations:
-            (NSColor.white.withAlphaComponent(0.24), 0.0),
-            (NSColor.white.withAlphaComponent(0.055), 0.42),
+            (NSColor.white.withAlphaComponent(0.24 * strength), 0.0),
+            (NSColor.white.withAlphaComponent(0.055 * strength), 0.42),
             (NSColor.clear, 0.62),
-            (NSColor(srgbRed: 0.48, green: 0.78, blue: 1.0, alpha: 0.07), 1.0)
+            (NSColor(srgbRed: 0.48, green: 0.78, blue: 1.0, alpha: 0.07 * strength), 1.0)
         )
         gloss?.draw(in: bounds, angle: -90)
 
         let rim = NSBezierPath(roundedRect: bounds.insetBy(dx: 0.65, dy: 0.65), xRadius: bounds.height / 2 - 0.65, yRadius: bounds.height / 2 - 0.65)
         rim.lineWidth = 1.1
         NSGradient(
-            starting: NSColor.white.withAlphaComponent(0.62),
-            ending: NSColor.white.withAlphaComponent(0.08)
+            starting: NSColor.white.withAlphaComponent(0.62 * strength),
+            ending: NSColor.white.withAlphaComponent(0.08 * strength)
         )?.draw(in: rim, angle: -90)
 
         // A single restrained specular glint near the leading edge makes the capsule read as glass.
         let glint = NSBezierPath(roundedRect: NSRect(x: 10, y: bounds.height - 6, width: min(30, bounds.width * 0.24), height: 2), xRadius: 1, yRadius: 1)
-        NSColor.white.withAlphaComponent(0.26).setFill()
+        NSColor.white.withAlphaComponent(0.26 * strength).setFill()
         glint.fill()
         context.restoreGState()
     }

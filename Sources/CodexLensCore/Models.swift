@@ -100,6 +100,22 @@ public struct MoneyTotals {
     }
 }
 
+public enum TokenUnitStyle: String, CaseIterable {
+    case compact
+    case chinese
+    case full
+}
+
+public enum CostUnitStyle: String, CaseIterable {
+    case symbol
+    case code
+}
+
+public enum DurationDisplayStyle: String, CaseIterable {
+    case chinese
+    case clock
+}
+
 public enum LensFormat {
     private static let posix = Locale(identifier: "en_US_POSIX")
     private static let clockFormatter: DateFormatter = {
@@ -111,11 +127,27 @@ public enum LensFormat {
     }()
 
     public static func cost(_ value: Double) -> String {
+        cost(value, unit: .symbol)
+    }
+
+    public static func cost(_ value: Double, unit: CostUnitStyle) -> String {
         let decimals = abs(value) < 0.1 ? 4 : 2
-        return "¥" + String(format: "%.*f", locale: posix, decimals, value)
+        let amount = String(format: "%.*f", locale: posix, decimals, value)
+        return unit == .code ? "CNY \(amount)" : "¥\(amount)"
     }
 
     public static func compactTokens(_ value: Int) -> String {
+        tokens(value, style: .compact)
+    }
+
+    public static func tokens(_ value: Int, style: TokenUnitStyle) -> String {
+        let count = max(0, value)
+        if style == .full { return fullTokens(count) }
+        if style == .chinese { return chineseTokens(count) }
+        return compactLatinTokens(count)
+    }
+
+    private static func compactLatinTokens(_ value: Int) -> String {
         let n = Double(max(0, value))
         if n >= 1_000_000 {
             let m = n / 1_000_000
@@ -128,6 +160,33 @@ public enum LensFormat {
             return String(format: "%.1fK", locale: posix, n / 1_000)
         }
         return "\(max(0, value))"
+    }
+
+    private static func chineseTokens(_ value: Int) -> String {
+        let n = Double(max(0, value))
+        if n >= 100_000_000 { return chineseScaled(n / 100_000_000, suffix: "亿") }
+        if n >= 10_000 { return chineseScaled(n / 10_000, suffix: "万") }
+        return fullTokens(value)
+    }
+
+    private static func chineseScaled(_ value: Double, suffix: String) -> String {
+        let decimals: Int = value >= 100 ? 0 : (value >= 10 ? 1 : 2)
+        var text = String(format: "%.*f", locale: posix, decimals, value)
+        if decimals > 0 {
+            while text.last == "0" { text.removeLast() }
+            if text.last == "." { text.removeLast() }
+        }
+        return text + suffix
+    }
+
+    private static func fullTokens(_ value: Int) -> String {
+        let digits = String(max(0, value))
+        var result = ""
+        for (offset, character) in digits.enumerated() {
+            if offset > 0, (digits.count - offset) % 3 == 0 { result.append(",") }
+            result.append(character)
+        }
+        return result
     }
 
     public static func elapsed(_ seconds: Int) -> String {
@@ -144,6 +203,11 @@ public enum LensFormat {
     }
 
     public static func durationCN(_ milliseconds: Int) -> String {
+        duration(milliseconds, style: .chinese)
+    }
+
+    public static func duration(_ milliseconds: Int, style: DurationDisplayStyle) -> String {
+        if style == .clock { return elapsed(max(0, Int((Double(milliseconds) / 1000).rounded()))) }
         let seconds = max(0, Int((Double(milliseconds) / 1000).rounded()))
         if seconds < 60 { return "\(seconds)秒" }
         let minutes = seconds / 60

@@ -1,6 +1,6 @@
 # Codex Lens 开发交接
 
-> 更新时间：2026-12-29。接手时先读本文件与 README，再以最新提交、测试和已安装应用的实际行为为准。上一版交接基线为 `aacc6a7`，当前发布版本为 v0.6.0。
+> 更新时间：2026-12-29。接手时先读本文件与 README，再以最新提交、测试和已安装应用的实际行为为准。上一版交接基线为 `aacc6a7`，当前发布版本为 v0.7.0。
 
 ## 一、产品边界
 
@@ -12,7 +12,7 @@
 - 坚持 Mac 优先、本地只读日志、低资源、不改 Codex 应用包或签名。
 - 用户计划以后扩展到 Windows 等平台，但明确要求先把 Mac 体验做好；当前不要把工程时间分给其他平台。
 
-## 二、v0.4.1–v0.6.0 已完成
+## 二、v0.4.1–v0.7.0 已完成
 
 ### 冷启动与内存
 
@@ -98,6 +98,17 @@
 - 隔离实机切换验证：第一对话的结果条为 `上一轮 ¥0.18 · 8.87M tokens · 用时 1分钟`，切到第二个对话后变成 `上一轮 ¥2.00 · 2.00M tokens · 用时 2分5秒`；同一时刻今日估算仍汇总两者，显示约 `¥2.18 · 10.87M tokens`。截图见 `docs/assets/ui-glass-receipt.jpg` 与 `docs/assets/ui-glass-receipt-other.jpg`。
 - 首次找到会话标题控件后缓存 AXUIElement；后续 tick 只读一次标题值，缓存失效时才重新做有界查找。安装版 v0.6.0 启动前 5 秒累计 CPU 约 1.08 秒，两块玻璃胶囊可见时 footprint 约 45 MB；前台每秒标题缓存读取后的自身进程约 0.6–0.8% CPU（当前真实对话也在持续写入新日志，包含增量解析成本）。
 
+### v0.7.0 单位显示、主题色、玻璃透明度与自定义图标
+
+- **单位显示**：`LensFormat` 新增 `tokens(_:style:)`、`cost(_:unit:)`、`duration(_:style:)`。Token 可选 `K/M`（默认）、`万/亿`、带千分位的完整数字；费用可选 `¥`（默认）或 `CNY` 前缀，不换算币种；上一轮用时可选中文（默认）或 `mm:ss`／`h:mm:ss`。设置页概览、顶部计时、上一轮、底栏标签和行内费用全部同步。
+- 系统 `.menu` Picker 在玻璃窗口上再次出现白底白字，最终使用原生 `Menu` + 自定义文字触发器；只保留系统下拉箭头，可读性在激活与未激活状态都正常。
+- **主题色**：新增 `ThemePalette`，持久化 `themeHex`，默认 `#8CF0C2`。预设为薄荷、海蓝、紫罗兰、珊瑚、柠檬、樱粉、无色；SwiftUI `ColorPicker` 可任选颜色。设置页标题图标、概览金额、状态点、环境光、选中指示片、玻璃 tint、按钮描边以及顶部计时数字、费用、行内与今日估算的费用都同步主题色。无色 (`#F2F5F5`) 会使用中性深色选中文字保证对比度。
+- **玻璃透明度**：新增 `glassTransparency`，范围 0–100%，默认 35%。滑杆为无刻度连续轨道、以 5% 量化。`SettingsWindowController` 订阅设置并实时修改 `NSGlassEffectView.tintColor`；顶部 clear glass 胶囊同步调整 tint 与 `OverlayGlassFinishView` 的反射、描边和高光 strength。
+- **自定义图标**：新增 `AppIconStore`。选择任意图片后居中 aspect-fill 裁切到 1024 px 透明圆角画布，保存为 `~/Library/Application Support/Codex Lens/custom-icon.png`，立即设置 `NSApplication.applicationIconImage`，下次启动自动恢复；恢复默认会删除自定义文件并重载应用包内 B 图标。应用包和 Finder 中的内置图标不被修改。
+- 新增两张实机外观截图：`docs/assets/ui-glass-settings.jpg`（默认薄荷）与 `docs/assets/ui-glass-theme-blue.jpg`；无色主题截图为 `docs/assets/ui-glass-theme-clear.jpg`。
+- 测试增至主应用 11 项：新增单位格式、设置持久化、主题 hex／无色识别，以及任意图片转 1024 px 透明圆角 PNG 的测试。CUA 实测“海蓝”切换后标题图标、金额、状态点与卡片染色同步改变；透明度从 35% 调到 45% 后实时写入；无色主题显示中性灰玻璃和可读文字。
+- 无自定义图标时不再主动解码内置 `.icns`，避免无意义的启动内存占用；只有存在自定义 PNG 时才替换运行时 Dock 图标。安装版 v0.7.0 两块玻璃胶囊可见时 footprint 约 46 MB，普通启动前 5 秒累计 CPU 约 1.09 秒。
+
 ### 插件入口
 
 `plugin/codex-lens/` 是官方格式的清单、图标与技能，用于查询本机估算、安装引导和 `--diagnose` 诊断。它 **不是** 实时窗口叠加的渲染器。
@@ -125,6 +136,8 @@
 | `Sources/CodexLens/AppDelegate.swift` | 菜单栏、1 秒节拍、线程选择、拖动跟随 |
 | `Sources/CodexLens/OverlayController.swift` | 固定计时、上一轮结果、今日估算、可选底栏标签 |
 | `Sources/CodexLens/LensChrome.swift` | Liquid Glass 窗口／完整 22 pt 胶囊、SwiftUI 玻璃表面与旧系统回退 |
+| `Sources/CodexLens/ThemePalette.swift` | 主题色预设、hex 转换与深色派生 |
+| `Sources/CodexLens/AppIconStore.swift` | 自定义图标选择、居中圆角规范化、持久化与应用／恢复 |
 | `Sources/CodexLens/AppSettings.swift` | 只持久化显示开关、位置和偏移 |
 | `Sources/CodexLens/SettingsWindow.swift` | 专注版设置；无提醒、推送、音频 UI |
 | `Sources/CodexLens/AXBridge.swift` | 只读辅助功能定位，供非固定位置与可选底栏使用 |

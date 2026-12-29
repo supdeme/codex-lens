@@ -45,10 +45,11 @@ private final class OverlayTextPanel: NSPanel {
     override var canBecomeKey: Bool { false }
     override var canBecomeMain: Bool { false }
 
-    func set(_ text: NSAttributedString, size: NSSize, axRect: NSRect, screenMaxY: CGFloat, showsBackdrop: Bool) {
+    func set(_ text: NSAttributedString, size: NSSize, axRect: NSRect, screenMaxY: CGFloat, showsBackdrop: Bool, glassTransparency: Double) {
         let origin = NSPoint(x: axRect.minX, y: screenMaxY - axRect.maxY)
         let target = NSRect(origin: origin, size: size)
         chrome.setShowsBackdrop(showsBackdrop)
+        chrome.setGlassTransparency(glassTransparency)
         if isVisible, frame.equalTo(target), glassLabel.attributedStringValue.string == text.string { return }
         glassLabel.attributedStringValue = text
         plainLabel.attributedStringValue = text
@@ -62,7 +63,6 @@ final class OverlayController {
     private let hudPanel = OverlayTextPanel()
     private var badgePanels: [String: OverlayTextPanel] = [:]
     private var visibleBadgeIDs = Set<String>()
-    private let green = NSColor(srgbRed: 0.54, green: 0.94, blue: 0.76, alpha: 0.98)
     private let blue = NSColor(srgbRed: 0.67, green: 0.82, blue: 0.98, alpha: 0.96)
     private let quiet = NSColor(srgbRed: 0.93, green: 0.97, blue: 0.96, alpha: 0.96)
     private let separator = NSColor(srgbRed: 0.86, green: 0.92, blue: 0.90, alpha: 0.38)
@@ -73,6 +73,7 @@ final class OverlayController {
             return
         }
         let screenMaxY = screen.frame.maxY
+        let accent = ThemePalette(hex: settings.themeHex).nsColor
 
         // Live elapsed timer, drawn as quiet metadata immediately after the native status.
         // Fixed mode belongs to the active turn, not to a transient status widget. Codex briefly
@@ -90,7 +91,7 @@ final class OverlayController {
             )
             text.append(NSAttributedString(
                 string: LensFormat.elapsed(seconds),
-                attributes: [.font: NSFont.monospacedDigitSystemFont(ofSize: 11.25, weight: .semibold), .foregroundColor: green.withAlphaComponent(0.96)]
+                attributes: [.font: NSFont.monospacedDigitSystemFont(ofSize: 11.25, weight: .semibold), .foregroundColor: accent.withAlphaComponent(0.96)]
             ))
             let size = NSSize(width: ceil(text.size().width) + 30, height: 22)
             // A fixed inline origin avoids horizontal jumping when Codex swaps the short
@@ -122,7 +123,7 @@ final class OverlayController {
                 height: size.height
             )
             timerPanel.relativeAX = CGPoint(x: rect.minX - snapshot.window.x, y: rect.minY - snapshot.window.y)
-            timerPanel.set(text, size: size, axRect: rect, screenMaxY: screenMaxY, showsBackdrop: settings.overlayGlassBackgroundEnabled)
+            timerPanel.set(text, size: size, axRect: rect, screenMaxY: screenMaxY, showsBackdrop: settings.overlayGlassBackgroundEnabled, glassTransparency: settings.glassTransparency)
         } else if thread?.activeTurn == nil, settings.completedBadgesEnabled,
                   let turn = thread?.completedTurns.last, turn.costCNY > 0 || turn.usage.total > 0 {
             // The native transcript virtualizes long conversations, so footer anchors are not
@@ -132,18 +133,18 @@ final class OverlayController {
                 string: "上一轮 ",
                 attributes: [.font: NSFont.systemFont(ofSize: 11, weight: .medium), .foregroundColor: quiet.withAlphaComponent(0.92)]
             )
-            text.append(NSAttributedString(string: LensFormat.cost(turn.costCNY), attributes: [.font: NSFont.monospacedDigitSystemFont(ofSize: 11.5, weight: .medium), .foregroundColor: green]))
+            text.append(NSAttributedString(string: LensFormat.cost(turn.costCNY, unit: settings.costUnit), attributes: [.font: NSFont.monospacedDigitSystemFont(ofSize: 11.5, weight: .medium), .foregroundColor: accent]))
             text.append(NSAttributedString(string: "  ·  ", attributes: [.font: NSFont.systemFont(ofSize: 10), .foregroundColor: separator]))
-            text.append(NSAttributedString(string: LensFormat.compactTokens(turn.usage.total) + " tokens", attributes: [.font: NSFont.monospacedDigitSystemFont(ofSize: 11, weight: .regular), .foregroundColor: blue]))
+            text.append(NSAttributedString(string: LensFormat.tokens(turn.usage.total, style: settings.tokenUnit) + " tokens", attributes: [.font: NSFont.monospacedDigitSystemFont(ofSize: 11, weight: .regular), .foregroundColor: blue]))
             if let duration = turn.durationMs, duration > 0 {
                 text.append(NSAttributedString(string: "  ·  ", attributes: [.font: NSFont.systemFont(ofSize: 10), .foregroundColor: separator]))
                 text.append(NSAttributedString(string: "用时 ", attributes: [.font: NSFont.systemFont(ofSize: 11, weight: .medium), .foregroundColor: quiet.withAlphaComponent(0.82)]))
-                text.append(NSAttributedString(string: LensFormat.durationCN(duration), attributes: [.font: NSFont.monospacedDigitSystemFont(ofSize: 11, weight: .semibold), .foregroundColor: quiet.withAlphaComponent(0.96)]))
+                text.append(NSAttributedString(string: LensFormat.duration(duration, style: settings.durationStyle), attributes: [.font: NSFont.monospacedDigitSystemFont(ofSize: 11, weight: .semibold), .foregroundColor: quiet.withAlphaComponent(0.96)]))
             }
             let size = NSSize(width: ceil(text.size().width) + 30, height: 22)
             let rect = NSRect(x: snapshot.window.maxX - 450 - size.width / 2 + CGFloat(settings.timerOffsetX), y: snapshot.window.y + 10 + CGFloat(settings.timerOffsetY), width: size.width, height: size.height)
             timerPanel.relativeAX = CGPoint(x: rect.minX - snapshot.window.x, y: rect.minY - snapshot.window.y)
-            timerPanel.set(text, size: size, axRect: rect, screenMaxY: screenMaxY, showsBackdrop: settings.overlayGlassBackgroundEnabled)
+            timerPanel.set(text, size: size, axRect: rect, screenMaxY: screenMaxY, showsBackdrop: settings.overlayGlassBackgroundEnabled, glassTransparency: settings.glassTransparency)
         } else {
             timerPanel.orderOut(nil)
         }
@@ -170,11 +171,11 @@ final class OverlayController {
                     badgePanels[turn.id] = p
                     return p
                 }()
-                let text = badgeText(cost: turn.costCNY, tokens: turn.usage.total)
+                let text = badgeText(cost: turn.costCNY, tokens: turn.usage.total, settings: settings, accent: accent)
                 let size = NSSize(width: ceil(text.size().width) + 24, height: 22)
                 let rect = NSRect(x: footer.afterTimeX + 10, y: footer.midY - size.height / 2, width: size.width, height: size.height)
                 panel.relativeAX = CGPoint(x: rect.minX - snapshot.window.x, y: rect.minY - snapshot.window.y)
-                panel.set(text, size: size, axRect: rect, screenMaxY: screenMaxY, showsBackdrop: settings.overlayGlassBackgroundEnabled)
+                panel.set(text, size: size, axRect: rect, screenMaxY: screenMaxY, showsBackdrop: settings.overlayGlassBackgroundEnabled, glassTransparency: settings.glassTransparency)
             }
         }
         for (id, panel) in badgePanels where !visibleBadgeIDs.contains(id) {
@@ -183,11 +184,11 @@ final class OverlayController {
 
         // A quiet account strip in the otherwise empty right side of the toolbar.
         if settings.hudEnabled {
-            let text = hudText(totals)
+            let text = hudText(totals, settings: settings, accent: accent)
             let size = NSSize(width: ceil(text.size().width) + 20, height: 22)
             let rect = NSRect(x: snapshot.window.maxX - 82 - size.width, y: snapshot.window.y + 10, width: size.width, height: size.height)
             hudPanel.relativeAX = CGPoint(x: rect.minX - snapshot.window.x, y: rect.minY - snapshot.window.y)
-            hudPanel.set(text, size: size, axRect: rect, screenMaxY: screenMaxY, showsBackdrop: settings.overlayGlassBackgroundEnabled)
+            hudPanel.set(text, size: size, axRect: rect, screenMaxY: screenMaxY, showsBackdrop: settings.overlayGlassBackgroundEnabled, glassTransparency: settings.glassTransparency)
         } else {
             hudPanel.orderOut(nil)
         }
@@ -213,20 +214,20 @@ final class OverlayController {
         }
     }
 
-    private func badgeText(cost: Double, tokens: Int) -> NSAttributedString {
+    private func badgeText(cost: Double, tokens: Int, settings: AppSettings, accent: NSColor) -> NSAttributedString {
         let output = NSMutableAttributedString()
-        output.append(NSAttributedString(string: LensFormat.cost(cost), attributes: [.font: NSFont.monospacedDigitSystemFont(ofSize: 11.5, weight: .medium), .foregroundColor: green]))
+        output.append(NSAttributedString(string: LensFormat.cost(cost, unit: settings.costUnit), attributes: [.font: NSFont.monospacedDigitSystemFont(ofSize: 11.5, weight: .medium), .foregroundColor: accent]))
         output.append(NSAttributedString(string: "  ·  ", attributes: [.font: NSFont.systemFont(ofSize: 11), .foregroundColor: separator]))
-        output.append(NSAttributedString(string: LensFormat.compactTokens(tokens) + " tokens", attributes: [.font: NSFont.monospacedDigitSystemFont(ofSize: 11.25, weight: .regular), .foregroundColor: blue]))
+        output.append(NSAttributedString(string: LensFormat.tokens(tokens, style: settings.tokenUnit) + " tokens", attributes: [.font: NSFont.monospacedDigitSystemFont(ofSize: 11.25, weight: .regular), .foregroundColor: blue]))
         return output
     }
 
-    private func hudText(_ totals: MoneyTotals) -> NSAttributedString {
+    private func hudText(_ totals: MoneyTotals, settings: AppSettings, accent: NSColor) -> NSAttributedString {
         let output = NSMutableAttributedString()
         output.append(NSAttributedString(string: "今日估算  ", attributes: [.font: NSFont.systemFont(ofSize: 10.5, weight: .medium), .foregroundColor: quiet.withAlphaComponent(0.92)]))
-        output.append(NSAttributedString(string: LensFormat.cost(totals.costCNY), attributes: [.font: NSFont.monospacedDigitSystemFont(ofSize: 11, weight: .medium), .foregroundColor: green]))
+        output.append(NSAttributedString(string: LensFormat.cost(totals.costCNY, unit: settings.costUnit), attributes: [.font: NSFont.monospacedDigitSystemFont(ofSize: 11, weight: .medium), .foregroundColor: accent]))
         output.append(NSAttributedString(string: "  ·  ", attributes: [.font: NSFont.systemFont(ofSize: 10), .foregroundColor: separator]))
-        output.append(NSAttributedString(string: LensFormat.compactTokens(totals.tokens) + " tokens", attributes: [.font: NSFont.monospacedDigitSystemFont(ofSize: 10.75, weight: .regular), .foregroundColor: blue.withAlphaComponent(0.82)]))
+        output.append(NSAttributedString(string: LensFormat.tokens(totals.tokens, style: settings.tokenUnit) + " tokens", attributes: [.font: NSFont.monospacedDigitSystemFont(ofSize: 10.75, weight: .regular), .foregroundColor: blue.withAlphaComponent(0.82)]))
         return output
     }
 }

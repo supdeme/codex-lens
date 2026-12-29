@@ -18,6 +18,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var lastTrusted = false
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        AppIconStore.applySavedIcon()
         monitor = SessionMonitor()
         monitor.onChange = { [weak self] in
             guard let self else { return }
@@ -204,7 +205,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 settings: settings,
                 status: status,
                 onAccessibility: { [weak self] in self?.accessibilityAction() },
-                onResetAccessibility: { [weak self] in self?.resetStaleAccessibility() }
+                onResetAccessibility: { [weak self] in self?.resetStaleAccessibility() },
+                onChooseIcon: { [weak self] in self?.chooseCustomIcon() },
+                onResetIcon: { [weak self] in self?.resetCustomIcon() }
             )
         }
         refreshPermission()
@@ -224,6 +227,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     @objc private func quit() { NSApp.terminate(nil) }
+
+    private func chooseCustomIcon() {
+        do {
+            if try AppIconStore.pickAndInstall() {
+                status.customIconRevision += 1
+                status.message = "已应用自定义图标；它只保存在这台 Mac 上"
+            }
+        } catch {
+            status.message = "无法应用图标：\(error.localizedDescription)"
+        }
+    }
+
+    private func resetCustomIcon() {
+        AppIconStore.reset()
+        status.customIconRevision += 1
+        status.message = "已恢复内置 Codex Lens 图标"
+    }
 
     private func resetStaleAccessibility() {
         let process = Process()
