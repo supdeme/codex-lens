@@ -3,8 +3,12 @@ import CodexLensCore
 
 if CommandLine.arguments.contains("--diagnose") {
     let monitor = SessionMonitor()
-    if let codex = NSRunningApplication.runningApplications(withBundleIdentifier: "com.openai.codex").first,
-       let snap = AXBridge.snapshot(pid: codex.processIdentifier) {
+    if let codex = NSRunningApplication.runningApplications(withBundleIdentifier: "com.openai.codex").first {
+        print("current-title=\(AXBridge.conversationTitle(pid: codex.processIdentifier) ?? "-")")
+        guard let snap = AXBridge.snapshot(pid: codex.processIdentifier) else {
+            print("conversation title unavailable")
+            exit(0)
+        }
         print("window=\(Int(snap.window.x)),\(Int(snap.window.y)) \(Int(snap.window.width))x\(Int(snap.window.height))")
         print("title=\(snap.title ?? "-")")
         if let s = snap.liveStatus { print("status=\(snap.liveStatusText ?? "-") @ \(Int(s.x)),\(Int(s.y)) \(Int(s.width))x\(Int(s.height))") } else { print("status=-") }

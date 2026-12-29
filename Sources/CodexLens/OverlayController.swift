@@ -99,10 +99,10 @@ final class OverlayController {
             let baseX: CGFloat
             let baseY: CGFloat
             if settings.timerPlacement == "fixed" {
-                // Window-fixed mode is intentionally independent of every transient status
-                // element. Put it in the title-bar gap left of today's estimate; long status
-                // messages such as web-search progress can span the whole activity row.
-                baseX = snapshot.window.maxX - 500
+                // Keep the capsule center fixed at maxX - 450. A running timer and a wider
+                // completed receipt (cost + tokens + duration) then grow around the same center
+                // instead of drifting toward the today-estimate capsule on the right.
+                baseX = snapshot.window.maxX - 450 - size.width / 2
                 baseY = snapshot.window.y + 10
             } else if let status, settings.timerPlacement == "below" {
                 baseX = status.x + 24
@@ -135,8 +135,13 @@ final class OverlayController {
             text.append(NSAttributedString(string: LensFormat.cost(turn.costCNY), attributes: [.font: NSFont.monospacedDigitSystemFont(ofSize: 11.5, weight: .medium), .foregroundColor: green]))
             text.append(NSAttributedString(string: "  ·  ", attributes: [.font: NSFont.systemFont(ofSize: 10), .foregroundColor: separator]))
             text.append(NSAttributedString(string: LensFormat.compactTokens(turn.usage.total) + " tokens", attributes: [.font: NSFont.monospacedDigitSystemFont(ofSize: 11, weight: .regular), .foregroundColor: blue]))
+            if let duration = turn.durationMs, duration > 0 {
+                text.append(NSAttributedString(string: "  ·  ", attributes: [.font: NSFont.systemFont(ofSize: 10), .foregroundColor: separator]))
+                text.append(NSAttributedString(string: "用时 ", attributes: [.font: NSFont.systemFont(ofSize: 11, weight: .medium), .foregroundColor: quiet.withAlphaComponent(0.82)]))
+                text.append(NSAttributedString(string: LensFormat.durationCN(duration), attributes: [.font: NSFont.monospacedDigitSystemFont(ofSize: 11, weight: .semibold), .foregroundColor: quiet.withAlphaComponent(0.96)]))
+            }
             let size = NSSize(width: ceil(text.size().width) + 30, height: 22)
-            let rect = NSRect(x: snapshot.window.maxX - 500 + CGFloat(settings.timerOffsetX), y: snapshot.window.y + 10 + CGFloat(settings.timerOffsetY), width: size.width, height: size.height)
+            let rect = NSRect(x: snapshot.window.maxX - 450 - size.width / 2 + CGFloat(settings.timerOffsetX), y: snapshot.window.y + 10 + CGFloat(settings.timerOffsetY), width: size.width, height: size.height)
             timerPanel.relativeAX = CGPoint(x: rect.minX - snapshot.window.x, y: rect.minY - snapshot.window.y)
             timerPanel.set(text, size: size, axRect: rect, screenMaxY: screenMaxY, showsBackdrop: settings.overlayGlassBackgroundEnabled)
         } else {

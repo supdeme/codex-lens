@@ -26,6 +26,7 @@ enum AXBridge {
     }
 
     private static var preparedPIDs = Set<pid_t>()
+    private static var cachedConversationTitle: (pid: pid_t, element: AXUIElement)?
 
     static var isTrusted: Bool { AXIsProcessTrusted() }
 
@@ -35,13 +36,7 @@ enum AXBridge {
     }
 
     static func snapshot(pid: pid_t) -> AXSnapshot? {
-        let app = AXUIElementCreateApplication(pid)
-        if !preparedPIDs.contains(pid) {
-            preparedPIDs.insert(pid)
-            AXUIElementSetAttributeValue(app, "AXManualAccessibility" as CFString, kCFBooleanTrue)
-            AXUIElementSetAttributeValue(app, "AXEnhancedUserInterface" as CFString, kCFBooleanTrue)
-            usleep(160_000)
-        }
+        let app = preparedApplication(pid: pid)
 
         let windows = elements(app, kAXWindowsAttribute)
         let candidates = windows.compactMap { element -> (AXUIElement, AXRect)? in
@@ -112,6 +107,70 @@ enum AXBridge {
             liveStatusText: status?.text,
             footers: footers
         )
+    }
+
+    /// Reads only the conversation popup in Chromium's title bar. Unlike `snapshot(pid:)`, this
+    /// never descends into the transcript, so fixed-position mode can follow chat switches on its
+    /// one-second tick without walking thousands of message nodes.
+    static func conversationTitle(pid: pid_t) -> String? {
+        if let cached = cachedConversationTitle, cached.pid == pid {
+            if let title = popupText(cached.element) { return title }
+            cachedConversationTitle = nil
+        }
+        let app = preparedApplication(pid: pid)
+        let windows = elements(app, kAXWindowsAttribute)
+        let candidates = windows.compactMap { element -> (AXUIElement, AXRect)? in
+            guard let frame = frame(element), frame.width >= 640, frame.height >= 440 else { return nil }
+            return (element, frame)
+        }
+        guard let (window, windowFrame) = candidates.max(by: { $0.1.area < $1.1.area }) else { return nil }
+
+        var stack: [(AXUIElement, Int)] = [(window, 0)]
+        var inspected = 0
+        while let (element, depth) = stack.popLast(), inspected < 600 {
+            inspected += 1
+            let role = string(element, kAXRoleAttribute) ?? ""
+            let elementFrame = frame(element)
+            let children = elements(element, kAXChildrenAttribute)
+            if role == "AXPopUpButton", let f = elementFrame,
+               f.y >= windowFrame.y - 2, f.y <= windowFrame.y + 58,
+               f.x >= windowFrame.x + 130, f.x <= windowFrame.x + 760,
+               f.width >= 70, f.height >= 16 {
+                if let text = popupText(element) {
+                    cachedConversationTitle = (pid, element)
+                    return text
+                }
+            }
+            guard depth < 24 else { continue }
+            for child in children.reversed() {
+                // Containers may report no frame; keep those as possible paths. Any node with a
+                // frame must touch the title-bar strip, which excludes the transcript entirely.
+                if let f = frame(child), f.maxY < windowFrame.y - 4 || f.y > windowFrame.y + 64 { continue }
+                stack.append((child, depth + 1))
+            }
+        }
+        return nil
+    }
+
+    private static func popupText(_ element: AXUIElement) -> String? {
+        let title = string(element, kAXTitleAttribute) ?? ""
+        let value = string(element, kAXValueAttribute) ?? ""
+        let description = string(element, kAXDescriptionAttribute) ?? ""
+        var pieces: [String] = []
+        for item in [title, value, description] where !item.isEmpty && !pieces.contains(item) { pieces.append(item) }
+        let text = pieces.joined(separator: " | ").trimmingCharacters(in: .whitespacesAndNewlines)
+        return text.isEmpty ? nil : text
+    }
+
+    private static func preparedApplication(pid: pid_t) -> AXUIElement {
+        let app = AXUIElementCreateApplication(pid)
+        if !preparedPIDs.contains(pid) {
+            preparedPIDs.insert(pid)
+            AXUIElementSetAttributeValue(app, "AXManualAccessibility" as CFString, kCFBooleanTrue)
+            AXUIElementSetAttributeValue(app, "AXEnhancedUserInterface" as CFString, kCFBooleanTrue)
+            usleep(160_000)
+        }
+        return app
     }
 
     private static func collect(_ element: AXUIElement, depth: Int, nodes: inout [Node], order: inout Int) {

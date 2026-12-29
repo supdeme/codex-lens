@@ -141,6 +141,47 @@ final class CoreTests: XCTestCase {
         XCTAssertFalse(active.completed)
     }
 
+    func testExactConversationTitleSelectsItsOwnReceiptWhileTotalsStayGlobal() throws {
+        let fm = FileManager.default
+        let base = fm.temporaryDirectory.appendingPathComponent("codex-lens-conversations-\(UUID().uuidString)", isDirectory: true)
+        let root = base.appendingPathComponent("sessions", isDirectory: true)
+        let index = base.appendingPathComponent("session_index.jsonl", isDirectory: true)
+        defer { try? fm.removeItem(at: base) }
+        let day = root.appendingPathComponent("2026/12/29", isDirectory: true)
+        try fm.createDirectory(at: day, withIntermediateDirectories: true)
+        let formatter = ISO8601DateFormatter()
+        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        let stamp = formatter.string(from: Date())
+
+        func lines(id: String, input: Int, duration: Int) -> String {
+            [
+                "{\"type\":\"session_meta\",\"payload\":{\"id\":\"\(id)\"}}",
+                "{\"type\":\"event_msg\",\"payload\":{\"type\":\"task_started\",\"turn_id\":\"turn-\(id)\",\"root_turn_id\":\"turn-\(id)\",\"started_at\":1000}}",
+                "{\"timestamp\":\"\(stamp)\",\"type\":\"token_usage_record\",\"payload\":{\"root_turn_id\":\"turn-\(id)\",\"model\":\"deepseek-flash\",\"usage\":{\"input_tokens\":\(input),\"cached_input_tokens\":0,\"output_tokens\":0,\"total_tokens\":\(input)}}}",
+                "{\"type\":\"event_msg\",\"payload\":{\"type\":\"task_complete\",\"turn_id\":\"turn-\(id)\",\"root_turn_id\":\"turn-\(id)\",\"started_at\":1000,\"completed_at\":\(1000 + duration / 1000),\"duration_ms\":\(duration)}}",
+            ].joined(separator: "\n") + "\n"
+        }
+        try lines(id: "alpha", input: 1_000, duration: 100_000).write(to: day.appendingPathComponent("rollout-alpha.jsonl"), atomically: true, encoding: .utf8)
+        try lines(id: "beta", input: 2_000, duration: 240_000).write(to: day.appendingPathComponent("rollout-beta.jsonl"), atomically: true, encoding: .utf8)
+        let titleIndex = [
+            "{\"id\":\"alpha\",\"thread_name\":\"Alpha 对话\"}",
+            "{\"id\":\"beta\",\"thread_name\":\"Beta 对话\"}",
+        ].joined(separator: "\n") + "\n"
+        try titleIndex.write(to: index, atomically: true, encoding: .utf8)
+
+        let monitor = SessionMonitor(root: root, titleIndexURL: index)
+        let alpha = try XCTUnwrap(monitor.thread(matchingAXTitle: "Alpha 对话 | 其他辅助文本"))
+        let beta = try XCTUnwrap(monitor.thread(matchingAXTitle: "Beta 对话"))
+        XCTAssertEqual(alpha.id, "alpha")
+        XCTAssertEqual(alpha.completedTurns.last?.usage.total, 1_000)
+        XCTAssertEqual(alpha.completedTurns.last?.durationMs, 100_000)
+        XCTAssertEqual(beta.id, "beta")
+        XCTAssertEqual(beta.completedTurns.last?.usage.total, 2_000)
+        XCTAssertEqual(beta.completedTurns.last?.durationMs, 240_000)
+        XCTAssertNil(monitor.thread(matchingAXTitle: "未索引的新对话"))
+        XCTAssertEqual(monitor.totalsForToday().tokens, 3_000)
+    }
+
     func testAppSettingsRoundTripsDisplayChoicesAndLeavesLegacyKeysUntouched() throws {
         let suite = "CodexLensTests.\(UUID().uuidString)"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))

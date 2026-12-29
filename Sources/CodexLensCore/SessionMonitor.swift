@@ -36,6 +36,7 @@ public final class SessionMonitor {
     }
 
     public let root: URL
+    private let titleIndexURL: URL
     private static let relevantLineMarkers: [[UInt8]] = [
         "\"session_meta\"",
         "\"token_usage_record\"",
@@ -61,13 +62,14 @@ public final class SessionMonitor {
     public var onCompletion: ((CompletionNotice) -> Void)?
     public var onChange: (() -> Void)?
 
-    public init(root: URL? = nil) {
+    public init(root: URL? = nil, titleIndexURL: URL? = nil) {
+        let home = FileManager.default.homeDirectoryForCurrentUser
         if let root {
             self.root = root
         } else {
-            let home = FileManager.default.homeDirectoryForCurrentUser
             self.root = home.appendingPathComponent(".codex/sessions", isDirectory: true)
         }
+        self.titleIndexURL = titleIndexURL ?? home.appendingPathComponent(".codex/session_index.jsonl")
         refreshTitles()
         autoreleasepool {
             scan(isInitial: true)
@@ -85,6 +87,10 @@ public final class SessionMonitor {
             if let exact = threads.values.filter({ $0.title == wanted }).max(by: { $0.updatedAt < $1.updatedAt }) {
                 return exact
             }
+            // A selected chat that cannot be mapped must never borrow another chat's receipt.
+            // Returning the latest thread here made old, inactive chats keep showing the most
+            // recently written conversation until new log activity arrived.
+            return wanted.isEmpty ? threads.values.max(by: { $0.updatedAt < $1.updatedAt }) : nil
         }
         return threads.values.max(by: { $0.updatedAt < $1.updatedAt })
     }
@@ -110,8 +116,7 @@ public final class SessionMonitor {
     }
 
     private func refreshTitles() {
-        let home = FileManager.default.homeDirectoryForCurrentUser
-        let index = home.appendingPathComponent(".codex/session_index.jsonl")
+        let index = titleIndexURL
         let values = try? index.resourceValues(forKeys: [.fileSizeKey, .contentModificationDateKey])
         let signature = FileSignature(size: values?.fileSize, modifiedAt: values?.contentModificationDate)
         guard signature != titlesSignature else { return }

@@ -11,6 +11,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var timer: Timer?
     private var dragMonitors: [Any] = []
     private var cachedSnapshot: AXSnapshot?
+    private var lastConversationTitle: String?
     private var axScanInFlight = false
     private var needsAXScan = false
     private var lastDragFollow = 0.0
@@ -86,6 +87,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         updateToday(monitor.totalsForToday())
         guard let codex = codexApplication(), !codex.isTerminated else {
             if status.codexRunning { status.codexRunning = false }
+            lastConversationTitle = nil
+            cachedSnapshot = nil
             overlays.hideAll()
             updateMenu(codexRunning: false)
             return
@@ -108,14 +111,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
         }
         let window = codexWindowRect(pid: codex.processIdentifier)
+        let frontmost = NSWorkspace.shared.frontmostApplication?.bundleIdentifier == "com.openai.codex"
+        let fixedMode = settings.timerPlacement == "fixed"
+        if fixedMode, frontmost, let title = AXBridge.conversationTitle(pid: codex.processIdentifier) {
+            lastConversationTitle = title
+        }
+        let conversationTitle = fixedMode ? lastConversationTitle : cachedSnapshot?.title
         let snapshot: AXSnapshot?
         if let window {
-            snapshot = cachedSnapshot.map { translated($0, to: window) } ?? AXSnapshot(window: window, title: nil, liveStatus: nil, liveStatusText: nil, footers: [])
+            if fixedMode {
+                snapshot = AXSnapshot(window: window, title: conversationTitle, liveStatus: nil, liveStatusText: nil, footers: [])
+            } else {
+                snapshot = cachedSnapshot.map { translated($0, to: window) } ?? AXSnapshot(window: window, title: conversationTitle, liveStatus: nil, liveStatusText: nil, footers: [])
+            }
         } else {
-            snapshot = cachedSnapshot
+            snapshot = fixedMode ? nil : cachedSnapshot
         }
         let thread = monitor.thread(matchingAXTitle: snapshot?.title)
-        let frontmost = NSWorkspace.shared.frontmostApplication?.bundleIdentifier == "com.openai.codex"
         overlays.update(snapshot: snapshot, thread: thread, totals: status.today, settings: settings, codexIsFrontmost: frontmost)
         if statusItem?.menu?.item(withTag: 101)?.title != "Codex 已连接" { updateMenu(codexRunning: true) }
     }
