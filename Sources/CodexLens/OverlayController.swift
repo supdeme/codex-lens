@@ -57,7 +57,14 @@ final class OverlayController {
         let screenMaxY = screen.frame.maxY
 
         // Live elapsed timer, drawn as quiet metadata immediately after the native status.
-        if settings.liveTimerEnabled, let status = snapshot.liveStatus, let turn = thread?.activeTurn, let started = turn.startedAt {
+        // Fixed mode belongs to the active turn, not to a transient status widget. Codex briefly
+        // removes “正在思考” while replacing it with a command button (and vice versa); requiring
+        // that node here made the fixed timer orderOut/orderFront on every transition and flash.
+        let status = snapshot.liveStatus
+        let canShowTimer = settings.liveTimerEnabled
+            && thread?.activeTurn?.startedAt != nil
+            && (settings.timerPlacement == "fixed" || status != nil)
+        if canShowTimer, let turn = thread?.activeTurn, let started = turn.startedAt {
             let seconds = Int(Date().timeIntervalSince(started))
             let text = NSMutableAttributedString(
                 string: "已用时 ",
@@ -79,12 +86,16 @@ final class OverlayController {
                 // labels, buttons, command counts and spinners above us.
                 baseX = snapshot.window.x + 620
                 baseY = snapshot.window.maxY - 178
-            } else if settings.timerPlacement == "below" {
+            } else if let status, settings.timerPlacement == "below" {
                 baseX = status.x + 24
                 baseY = status.maxY + 2
-            } else {
+            } else if let status {
                 baseX = status.x + 172
                 baseY = status.midY - size.height / 2 + 2
+            } else {
+                // Defensive fallback; canShowTimer only permits this branch in fixed mode.
+                baseX = snapshot.window.x + 620
+                baseY = snapshot.window.maxY - 178
             }
             let rect = NSRect(
                 x: baseX + CGFloat(settings.timerOffsetX),
