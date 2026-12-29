@@ -72,12 +72,19 @@ enum AXBridge {
         }
 
         let allowedStatusWords = ["正在思考", "正在运行", "正在生成", "正在处理", "正在分析", "正在搜索", "正在读取", "正在编写", "正在检查", "正在调用", "正在执行"]
-        let status = nodes.filter { node in
-            guard node.role == "AXStaticText", let f = node.frame, f.width >= 24, f.height >= 10 else { return false }
-            return allowedStatusWords.contains(where: { node.text.hasPrefix($0) })
+        let statusCandidates = nodes.filter { node in
+            guard (node.role == "AXStaticText" || node.role == "AXButton"), let f = node.frame,
+                  f.width >= 24, f.height >= 10, f.width < 520, !node.text.contains("完成") else { return false }
+            let activeWords = allowedStatusWords.contains(where: { node.text.hasPrefix($0) })
+            // With one or more live shell tools, Codex swaps “正在思考” for a button such as
+            // “命令已运行 6s”. Matching the whole button keeps us outside the complete label.
+            let liveCommand = node.text.range(of: #"^(命令|工具|任务).*(已运行|运行中|执行中|正在执行)"#, options: .regularExpression) != nil
+            return (activeWords || liveCommand)
                 && f.x >= window.1.x + 280 && f.x <= window.1.x + 980
                 && f.y >= window.1.y + 190 && f.y <= window.1.maxY - 70
-        }.max { ($0.frame?.maxY ?? 0) < ($1.frame?.maxY ?? 0) }
+        }
+        let statusButtons = statusCandidates.filter { $0.role == "AXButton" }
+        let status = (statusButtons.isEmpty ? statusCandidates : statusButtons).max { ($0.frame?.maxY ?? 0) < ($1.frame?.maxY ?? 0) }
 
         let moreNodes = nodes.filter {
             $0.role == "AXPopUpButton" && $0.text.contains("更多操作") && $0.frame != nil
