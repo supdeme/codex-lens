@@ -1,4 +1,5 @@
 import Foundation
+import CodexLensCore
 
 enum RemotePushError: LocalizedError {
     case notConfigured

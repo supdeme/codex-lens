@@ -67,7 +67,7 @@ Codex Lens 只读 `~/.codex/sessions/YYYY/MM/DD/rollout-*.jsonl` 已写入的用
 
 ## 独立通知工具
 
-[notify-macos](notify-macos/) 是同一仓库里的独立原型 `Codex Lens Notify`，与主应用分开编译、运行和授权。它目前是菜单栏服务原型：读取完成事件并按设置播放声音、显示应用内卡片、发送 macOS 通知或转发 Bark／ntfy；设置窗口、正式应用包与签名尚未完成。
+[notify-macos](notify-macos/) 是同一仓库里的独立原型 `Codex Lens Notify`，与主应用分开编译、运行和授权。它目前是菜单栏服务原型：读取完成事件并按设置播放声音、显示应用内卡片、发送 macOS 通知或转发 Bark／ntfy；设置窗口、正式应用包与签名尚未完成。它通过本地 Swift Package 依赖主仓库的 `CodexLensCore`，与主应用共用日志解析、定价、数据模型和最近用时的线性扫描实现，不再保留源码副本。
 
 主应用不会启动它。构建与测试命令：
 
@@ -91,7 +91,7 @@ swift build --package-path notify-macos -c release
 
 - 旧实现的冷启动在启动后 12 秒仍接近满载，CPU 时间已累计约 11.8 秒；采样主要落在逐行从大块 `Data` 头部搬移内容。
 - 新实现改为固定 1 MiB 缓冲、线性分帧，只对少量相关事件做 JSON 解码，并复用缓冲区。冷启动约 1 秒内完成主要扫描，累计 CPU 时间约 0.9 秒，随后回到近零空闲水平。
-- headless 稳定后的物理内存足迹约 38 MB。正常打开设置页或 Codex 窗口可见时，系统会按需加载更多 UI 资源，活动监视器的 RSS 也会包含共享框架和缓存页。
+- headless 稳定后的物理内存足迹约 36–38 MB。正常打开设置页或 Codex 窗口可见时，系统会按需加载更多 UI 资源，活动监视器的 RSS 也会包含共享框架和缓存页。
 
 ## 架构
 
@@ -107,13 +107,18 @@ SessionMonitor ──► TurnRecord / 今日汇总   AXSnapshot（可选 AX 控�
          固定计时／上一轮结果／今日估算／可选底栏标签
 ```
 
-主要源码：
+共享核心位于 `Sources/CodexLensCore/`，同时供主应用和独立通知工具链接：
 
-- `Sources/CodexLens/SessionMonitor.swift`：增量日志读取、线性分帧、轮次与今日汇总。
-- `Sources/CodexLens/Pricing.swift`：DeepSeek Flash／Pro 峰谷估算。
+- `Sources/CodexLensCore/SessionMonitor.swift`：增量日志读取、线性分帧、轮次与今日汇总。
+- `Sources/CodexLensCore/Pricing.swift`：DeepSeek Flash／Pro 峰谷估算。
+- `Sources/CodexLensCore/Models.swift`：token、轮次、完成事件与格式化。
+- `Sources/CodexLensCore/Geometry.swift`：辅助功能锚点与通知卡片共享的矩形类型。
+
+主应用只包含平台界面与伴随逻辑：
+
 - `Sources/CodexLens/AXBridge.swift`：只读辅助功能定位；固定模式不依赖周期全树扫描。
 - `Sources/CodexLens/OverlayController.swift`：固定透明面板、完成结果与今日估算。
-- `Sources/CodexLens/AppSettings.swift`：只保存显示位置和开关。
+- `Sources/CodexLens/AppSettings.swift`：只保存显示位置和开关，不包含通知凭据。
 - `Sources/CodexLens/SettingsWindow.swift`：专注版 SwiftUI 设置窗口。
 - `plugin/codex-lens/`：官方格式的 Codex 插件入口、技能与图标。
 - `notify-macos/`：独立通知工具原型。
@@ -121,7 +126,6 @@ SessionMonitor ──► TurnRecord / 今日汇总   AXSnapshot（可选 AX 控�
 ## 当前限制与后续
 
 - 继续在真实 Mac 上校准多显示器、全屏、浅色主题、启动台／程序坞遮挡、缩放和连续多轮切换。
-- 把主应用与通知原型重复的 Models、Pricing、SessionMonitor 抽成共享 Swift Package target。
 - 为独立通知工具补齐自己的设置、应用包、签名和发布流程。
 - 若未来 Codex 正式支持宿主 MCP Apps 画布，再评估把查询和轻量卡片迁入官方插件；常驻计时仍以当前原生薄层为基线。
 - 正式分发需要 Developer ID 签名、公证、更新机制及完整安装教程；目前预览包不应冒充官方 Codex 插件。

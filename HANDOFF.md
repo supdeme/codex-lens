@@ -22,13 +22,19 @@
 3. 已改为固定 1 MiB 原生缓冲的流式读取、移动索引线性分帧、只对四类相关记录做 JSON 解码，并在处理后归还有明确所有权的字符串。
 4. 已移除主 target 的 `NotificationPresenter.swift`、`RemoteNotifier.swift`、`SystemNotifier.swift`；`AppSettings` 只读写显示设置，不再访问 Keychain。
 
-同一台 Mac、同一批 7 个 rollout、约 109 MiB 历史的 headless 复测：新实现累计 CPU 约 0.85–0.90 秒、约 1 秒后回到空闲，稳定物理内存足迹约 38 MB。正常显示设置页或 Codex 可见时，RSS 还会包含按需加载的 UI 资源和共享框架，不要把它与 footprint 混为一谈。
+同一台 Mac、同一批 7 个 rollout、约 109 MiB 历史的 headless 复测：新实现累计 CPU 约 0.85–0.90 秒、约 1 秒后回到空闲，稳定物理内存足迹约 36–38 MB；抽成共享模块后的 universal 重测为 36 MB。正常显示设置页或 Codex 可见时，RSS 还会包含按需加载的 UI 资源和共享框架，不要把它与 footprint 混为一谈。
 
 ### 测试与通知拆分
 
 - 主测试 8 项，通知测试 2 项。新增 30,000 行／约 7 MB 无关历史的性能回归：旧实现 13.15 秒，新实现约 0.06 秒。
 - `notify-macos/` 已有自己的测试 target；Bark URL 解析、ntfy 头与令牌测试已经从主 target 迁入。
-- 通知原型仍复制了 Models、Pricing、SessionMonitor；这是下一项结构性债务。
+
+### 共享核心（v0.4.1 发布后的维护改动）
+
+- 根包新增库产品 `CodexLensCore`，包含 `Models`、`Pricing`、`SessionMonitor` 与共享矩形 `AXRect`。主应用 target 依赖它；`notify-macos` 通过本地 Swift Package 依赖同一产品，没有第二份源码。
+- 通知原型因此直接获得复用缓冲的线性扫描、增量轮次状态与一致定价；同时删除了它未使用的整份 `AXBridge` 副本，只共享通知卡片真正需要的 `AXRect`。
+- 通知工具仍有自己独立的通知设置、声音、卡片和远程推送实现；主应用没有反向链接任何通知模块。
+- 本组改动不改变 v0.4.1 用户可见行为，尚未另发版本；已发布 tag 仍是 v0.4.1 对应提交 `0766b95`。
 
 ### 插件入口
 
@@ -50,8 +56,10 @@
 
 | 文件 | 责任 |
 | --- | --- |
-| `Sources/CodexLens/SessionMonitor.swift` | 原生只读流、线性分帧、增量解析、轮次与今日汇总 |
-| `Sources/CodexLens/Pricing.swift` | DeepSeek Flash／Pro 峰谷估算 |
+| `Sources/CodexLensCore/SessionMonitor.swift` | 主应用与通知工具共用：原生只读流、线性分帧、增量解析、汇总 |
+| `Sources/CodexLensCore/Pricing.swift` | 共用 DeepSeek Flash／Pro 峰谷估算 |
+| `Sources/CodexLensCore/Models.swift` | 共用 token、轮次、完成事件与格式化 |
+| `Sources/CodexLensCore/Geometry.swift` | 辅助功能锚点与通知卡片共享的矩形类型 |
 | `Sources/CodexLens/AppDelegate.swift` | 菜单栏、1 秒节拍、线程选择、拖动跟随 |
 | `Sources/CodexLens/OverlayController.swift` | 固定计时、上一轮结果、今日估算、可选底栏标签 |
 | `Sources/CodexLens/AppSettings.swift` | 只持久化显示开关、位置和偏移 |
@@ -82,10 +90,9 @@ swift build --package-path notify-macos -c release
 ## 五、下一步优先级
 
 1. 在真实 Mac 界面完成连续多轮、拖动、启动台、缩放、浅色主题与多显示器验收；发现视觉问题先写可复现记录再改定位。
-2. 抽出共享 Swift Package target，消除主应用和 `notify-macos` 的 Models、Pricing、SessionMonitor 副本，并保留两个测试入口。
-3. 给 `notify-macos` 做独立设置、应用包、签名与发布；它仍不属于主应用。
-4. 评估插件能承担的更轻入口，例如按需 MCP 查询或未来宿主正式支持的 MCP Apps 卡片；不要把未验证的宿主 UI 支持写成现有能力。
-5. Developer ID、公证、更新机制、安装教程和隐私披露。申请凭据与发布账号需要用户本人参与，不要伪造签名或公证结果。
+2. 给 `notify-macos` 做独立设置、应用包、签名与发布；它仍不属于主应用。
+3. 评估插件能承担的更轻入口，例如按需 MCP 查询或未来宿主正式支持的 MCP Apps 卡片；不要把未验证的宿主 UI 支持写成现有能力。
+4. Developer ID、公证、更新机制、安装教程和隐私披露。申请凭据与发布账号需要用户本人参与，不要伪造签名或公证结果。
 
 ## 六、约束
 

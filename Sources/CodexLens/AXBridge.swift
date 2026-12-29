@@ -1,16 +1,6 @@
 import AppKit
 import ApplicationServices
-
-struct AXRect {
-    let x: CGFloat
-    let y: CGFloat
-    let width: CGFloat
-    let height: CGFloat
-    var maxX: CGFloat { x + width }
-    var maxY: CGFloat { y + height }
-    var midY: CGFloat { y + height / 2 }
-    var area: CGFloat { width * height }
-}
+import CodexLensCore
 
 struct AXFooterAnchor {
     let time: String

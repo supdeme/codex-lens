@@ -7,9 +7,15 @@ let package = Package(
     products: [
         .executable(name: "CodexLensNotify", targets: ["CodexLensNotify"])
     ],
+    dependencies: [
+        .package(path: "..")
+    ],
     targets: [
         .executableTarget(
             name: "CodexLensNotify",
+            dependencies: [
+                .product(name: "CodexLensCore", package: "codex-lens")
+            ],
             path: "Sources/CodexLensNotify"
         ),
         .testTarget(

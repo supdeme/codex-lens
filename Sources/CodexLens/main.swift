@@ -1,4 +1,5 @@
 import AppKit
+import CodexLensCore
 
 if CommandLine.arguments.contains("--diagnose") {
     let monitor = SessionMonitor()

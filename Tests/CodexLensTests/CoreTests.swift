@@ -1,5 +1,6 @@
 import XCTest
 @testable import CodexLens
+@testable import CodexLensCore
 
 final class CoreTests: XCTestCase {
     func testPeakWindowsAreBeijingWeekdayHalfOpen() throws {

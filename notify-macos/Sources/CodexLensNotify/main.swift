@@ -1,4 +1,5 @@
 import AppKit
+import CodexLensCore
 
 final class NotifyDelegate: NSObject, NSApplicationDelegate {
     let settings = AppSettings()

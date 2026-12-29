@@ -1,4 +1,5 @@
 import AppKit
+import CodexLensCore
 import SwiftUI
 
 final class AppStatus: ObservableObject {

@@ -1,4 +1,5 @@
 import AppKit
+import CodexLensCore
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private let settings = AppSettings()

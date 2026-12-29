@@ -1,10 +1,10 @@
 import Foundation
 import Darwin
 
-final class SessionMonitor {
-    struct ThreadState {
-        let id: String
-        var title: String
+public final class SessionMonitor {
+    public struct ThreadState {
+        public let id: String
+        public var title: String
         var path: String
         var updatedAt: Date
         var turns: [String: TurnRecord] = [:]
@@ -12,13 +12,13 @@ final class SessionMonitor {
         var seenCompleted: Set<String> = []
         var daily: [String: MoneyTotals] = [:]
 
-        var completedTurns: [TurnRecord] {
+        public var completedTurns: [TurnRecord] {
             turnOrder.compactMap { turns[$0] }.filter(\.completed).sorted {
                 ($0.completedAt ?? .distantPast) < ($1.completedAt ?? .distantPast)
             }
         }
 
-        var activeTurn: TurnRecord? {
+        public var activeTurn: TurnRecord? {
             turnOrder.compactMap { turns[$0] }.last(where: { !$0.completed })
         }
     }
@@ -30,7 +30,7 @@ final class SessionMonitor {
         var threadID: String?
     }
 
-    let root: URL
+    public let root: URL
     private static let relevantLineMarkers = [
         "\"session_meta\"",
         "\"token_usage_record\"",
@@ -38,13 +38,13 @@ final class SessionMonitor {
         "\"task_complete\"",
     ].map { Data($0.utf8) }
     private var cursors: [String: FileCursor] = [:]
-    private(set) var threads: [String: ThreadState] = [:]
+    public private(set) var threads: [String: ThreadState] = [:]
     private var titles: [String: String] = [:]
 
-    var onCompletion: ((CompletionNotice) -> Void)?
-    var onChange: (() -> Void)?
+    public var onCompletion: ((CompletionNotice) -> Void)?
+    public var onChange: (() -> Void)?
 
-    init(root: URL? = nil) {
+    public init(root: URL? = nil) {
         if let root {
             self.root = root
         } else {
@@ -57,12 +57,12 @@ final class SessionMonitor {
         }
     }
 
-    func refresh() {
+    public func refresh() {
         refreshTitles()
         scan(isInitial: false)
     }
 
-    func thread(matchingAXTitle raw: String?) -> ThreadState? {
+    public func thread(matchingAXTitle raw: String?) -> ThreadState? {
         if let raw {
             let wanted = raw.split(separator: "|").first.map(String.init)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? raw
             if let exact = threads.values.filter({ $0.title == wanted }).max(by: { $0.updatedAt < $1.updatedAt }) {
@@ -72,7 +72,7 @@ final class SessionMonitor {
         return threads.values.max(by: { $0.updatedAt < $1.updatedAt })
     }
 
-    func totalsForToday() -> MoneyTotals {
+    public func totalsForToday() -> MoneyTotals {
         let key = Self.dayKey(Date())
         var result = MoneyTotals()
         for thread in threads.values {
@@ -84,7 +84,7 @@ final class SessionMonitor {
         return result
     }
 
-    static func dayKey(_ date: Date) -> String {
+    public static func dayKey(_ date: Date) -> String {
         let f = DateFormatter()
         f.locale = Locale(identifier: "en_US_POSIX")
         f.dateFormat = "yyyy-MM-dd"

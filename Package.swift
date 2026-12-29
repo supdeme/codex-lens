@@ -6,16 +6,22 @@ let package = Package(
     defaultLocalization: "zh-Hans",
     platforms: [.macOS(.v13)],
     products: [
-        .executable(name: "CodexLens", targets: ["CodexLens"])
+        .executable(name: "CodexLens", targets: ["CodexLens"]),
+        .library(name: "CodexLensCore", targets: ["CodexLensCore"])
     ],
     targets: [
+        .target(
+            name: "CodexLensCore",
+            path: "Sources/CodexLensCore"
+        ),
         .executableTarget(
             name: "CodexLens",
+            dependencies: ["CodexLensCore"],
             path: "Sources/CodexLens"
         ),
         .testTarget(
             name: "CodexLensTests",
-            dependencies: ["CodexLens"],
+            dependencies: ["CodexLens", "CodexLensCore"],
             path: "Tests/CodexLensTests"
         )
     ]

@@ -1,4 +1,5 @@
 import Foundation
+import CodexLensCore
 import UserNotifications
 
 final class SystemNotifier: NSObject, UNUserNotificationCenterDelegate {

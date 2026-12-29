@@ -1,4 +1,5 @@
 import AppKit
+import CodexLensCore
 
 private final class OverlayTextPanel: NSPanel {
     let label = NSTextField(labelWithAttributedString: NSAttributedString(string: ""))

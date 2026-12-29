@@ -6,7 +6,7 @@ struct ModelPrice {
     let output: Double
 }
 
-enum DeepSeekPricing {
+public enum DeepSeekPricing {
     // CNY per million tokens, [off-peak, peak]. Mirrors the public DeepSeek V4.1 table.
     private static let flash = (ModelPrice(cachedInput: 0.02, missedInput: 1.0, output: 4.0),
                                 ModelPrice(cachedInput: 0.04, missedInput: 2.0, output: 8.0))
@@ -19,7 +19,7 @@ enum DeepSeekPricing {
         return c
     }
 
-    static func isPeak(_ date: Date) -> Bool {
+    public static func isPeak(_ date: Date) -> Bool {
         let parts = beijing.dateComponents([.weekday, .hour, .minute, .second], from: date)
         guard let weekday = parts.weekday, let hour = parts.hour else { return false }
         guard (2...6).contains(weekday) else { return false }
@@ -36,7 +36,7 @@ enum DeepSeekPricing {
         return isPeak(date) ? table.1 : table.0
     }
 
-    static func cost(usage: TokenUsage, model: String, at date: Date) -> Double {
+    public static func cost(usage: TokenUsage, model: String, at date: Date) -> Double {
         let p = price(model: model, date: date)
         // Codex reports cached_input_tokens as a subset of input_tokens. Reasoning is already in output.
         let cached = min(max(0, usage.cachedInput), max(0, usage.input))

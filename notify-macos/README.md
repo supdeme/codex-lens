@@ -9,4 +9,4 @@ swift test --package-path notify-macos
 swift build --package-path notify-macos -c release
 ```
 
-请求编码、Bark 设备 Key 解析和 ntfy 请求头已有自动化测试。它还没有独立设置窗口、正式 `.app`、签名、公证或发布包，且 Models、Pricing、SessionMonitor 仍从主应用复制，后续会收敛到共享 Swift Package target。
+请求编码、Bark 设备 Key 解析和 ntfy 请求头已有自动化测试。日志读取、定价、数据模型与共享矩形类型直接链接主仓库的 `CodexLensCore`，因此通知工具也使用复用缓冲的线性扫描，不再维护旧副本。它还没有独立设置窗口、正式 `.app`、签名、公证或发布包。
