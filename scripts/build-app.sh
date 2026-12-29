@@ -17,7 +17,7 @@ chmod +x "$APP/Contents/MacOS/CodexLens"
 
 codesign --force --sign - --requirements '=designated => identifier "com.supdeme.codexlens"' "$APP" >/dev/null
 
-ARCHIVE="$ROOT/dist/Codex-Lens-0.1.4-macOS-universal.zip"
+ARCHIVE="$ROOT/dist/Codex-Lens-0.1.5-macOS-universal.zip"
 mkdir -p "$ROOT/dist"
 ditto -c -k --sequesterRsrc --keepParent "$APP" "$ARCHIVE"
 

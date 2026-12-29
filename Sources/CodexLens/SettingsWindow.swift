@@ -180,6 +180,31 @@ struct LensSettingsView: View {
             toggleRow("启用界面叠加显示", detail: "关闭后仍可保留完成提示音和弹窗", isOn: $settings.overlaysEnabled)
             divider
             toggleRow("实时用时", detail: "在“正在思考”或运行状态右侧显示本轮已经过了多久", isOn: $settings.liveTimerEnabled).disabled(!settings.overlaysEnabled)
+            if settings.liveTimerEnabled && settings.overlaysEnabled {
+                VStack(alignment: .leading, spacing: 9) {
+                    HStack {
+                        Text("显示位置").font(.system(size: 11)).foregroundStyle(Color.lensMuted)
+                        Spacer()
+                        Picker("", selection: $settings.timerPlacement) {
+                            Text("状态右侧").tag("inline")
+                            Text("状态下方").tag("below")
+                        }.labelsHidden().pickerStyle(.segmented).frame(width: 220)
+                    }
+                    HStack(spacing: 9) {
+                        Text("左右微调").font(.system(size: 10.5)).foregroundStyle(Color.lensMuted).frame(width: 52, alignment: .leading)
+                        Slider(value: $settings.timerOffsetX, in: -120...160, step: 1).tint(Color(red: 0.40, green: 0.73, blue: 0.59))
+                        Text(String(format: "%+.0f pt", settings.timerOffsetX)).font(.system(size: 10, design: .monospaced)).foregroundStyle(Color.lensMuted).frame(width: 55, alignment: .trailing)
+                    }
+                    HStack(spacing: 9) {
+                        Text("上下微调").font(.system(size: 10.5)).foregroundStyle(Color.lensMuted).frame(width: 52, alignment: .leading)
+                        Slider(value: $settings.timerOffsetY, in: -30...50, step: 1).tint(Color(red: 0.40, green: 0.73, blue: 0.59))
+                        Text(String(format: "%+.0f pt", settings.timerOffsetY)).font(.system(size: 10, design: .monospaced)).foregroundStyle(Color.lensMuted).frame(width: 55, alignment: .trailing)
+                    }
+                    Text("右侧模式使用固定起点，切换“正在思考”和运行命令时不会左右乱跳。")
+                        .font(.system(size: 9.5)).foregroundStyle(Color.lensMuted.opacity(0.82))
+                }
+                .padding(.leading, 43).padding(.trailing, 14).padding(.bottom, 12)
+            }
             divider
             toggleRow("每条完成回复的费用与 token", detail: "接在原生“复制 / 更多 / 时间”的后面", isOn: $settings.completedBadgesEnabled).disabled(!settings.overlaysEnabled)
             divider

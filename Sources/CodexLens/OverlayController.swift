@@ -68,7 +68,24 @@ final class OverlayController {
                 attributes: [.font: NSFont.monospacedDigitSystemFont(ofSize: 11, weight: .medium), .foregroundColor: NSColor(srgbRed: 0.56, green: 0.62, blue: 0.59, alpha: 0.90)]
             ))
             let size = NSSize(width: ceil(text.size().width) + 30, height: 22)
-            let rect = NSRect(x: status.maxX + 8, y: status.midY - size.height / 2, width: size.width, height: size.height)
+            // A fixed inline origin avoids horizontal jumping when Codex swaps the short
+            // “正在思考” label for a wider “正在执行 N 条命令” button. Users can choose
+            // the second-line placement or fine-tune either preset in Settings.
+            let baseX: CGFloat
+            let baseY: CGFloat
+            if settings.timerPlacement == "below" {
+                baseX = status.x + 24
+                baseY = status.maxY + 2
+            } else {
+                baseX = status.x + 172
+                baseY = status.midY - size.height / 2 + 2
+            }
+            let rect = NSRect(
+                x: baseX + CGFloat(settings.timerOffsetX),
+                y: baseY + CGFloat(settings.timerOffsetY),
+                width: size.width,
+                height: size.height
+            )
             timerPanel.set(text, size: size, axRect: rect, screenMaxY: screenMaxY)
         } else {
             timerPanel.orderOut(nil)

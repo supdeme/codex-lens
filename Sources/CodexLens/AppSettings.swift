@@ -35,6 +35,9 @@ final class AppSettings: ObservableObject {
     @Published var overlaysEnabled: Bool { didSet { store(overlaysEnabled, "overlaysEnabled") } }
     @Published var completedBadgesEnabled: Bool { didSet { store(completedBadgesEnabled, "completedBadgesEnabled") } }
     @Published var liveTimerEnabled: Bool { didSet { store(liveTimerEnabled, "liveTimerEnabled") } }
+    @Published var timerPlacement: String { didSet { store(timerPlacement, "timerPlacement") } }
+    @Published var timerOffsetX: Double { didSet { store(timerOffsetX, "timerOffsetX") } }
+    @Published var timerOffsetY: Double { didSet { store(timerOffsetY, "timerOffsetY") } }
     @Published var hudEnabled: Bool { didSet { store(hudEnabled, "hudEnabled") } }
     @Published var remoteEnabled: Bool { didSet { store(remoteEnabled, "remoteEnabled") } }
     @Published var remoteProvider: String { didSet { store(remoteProvider, "remoteProvider") } }
@@ -55,6 +58,9 @@ final class AppSettings: ObservableObject {
         overlaysEnabled = defaults.object(forKey: "overlaysEnabled") as? Bool ?? true
         completedBadgesEnabled = defaults.object(forKey: "completedBadgesEnabled") as? Bool ?? true
         liveTimerEnabled = defaults.object(forKey: "liveTimerEnabled") as? Bool ?? true
+        timerPlacement = defaults.string(forKey: "timerPlacement") ?? "inline"
+        timerOffsetX = defaults.object(forKey: "timerOffsetX") as? Double ?? 0
+        timerOffsetY = defaults.object(forKey: "timerOffsetY") as? Double ?? 0
         hudEnabled = defaults.object(forKey: "hudEnabled") as? Bool ?? true
         remoteEnabled = defaults.object(forKey: "remoteEnabled") as? Bool ?? false
         remoteProvider = defaults.string(forKey: "remoteProvider") ?? "bark"
