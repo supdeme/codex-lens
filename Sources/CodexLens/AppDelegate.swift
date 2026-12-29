@@ -7,6 +7,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let presenter = NotificationPresenter()
     private let remoteNotifier = RemoteNotifier()
     private let systemNotifier = SystemNotifier()
+    // v0.2 focuses on elapsed time and cost. Alert delivery is reserved for the separate
+    // notification companion and stays dormant in this build.
+    private let backgroundAlertsEnabled = false
     private let overlays = OverlayController()
     private var monitor: SessionMonitor!
     private var statusItem: NSStatusItem!
@@ -35,7 +38,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // placements need Chromium's Accessibility tree from the start.
         needsAXScan = settings.timerPlacement != "fixed"
         refreshPermission()
-        if settings.reminderEnabled && settings.systemNotificationsEnabled {
+        if backgroundAlertsEnabled && settings.reminderEnabled && settings.systemNotificationsEnabled {
             systemNotifier.requestAuthorization { [weak self] granted in
                 if !granted { self?.status.message = "macOS 通知未获允许；可在系统设置 → 通知 → Codex Lens 中打开" }
                 self?.refreshNotificationStatus()
@@ -207,6 +210,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func handleCompletion(_ notice: CompletionNotice) {
         needsAXScan = true
         updateToday(monitor.totalsForToday())
+        guard backgroundAlertsEnabled else { return }
         guard settings.reminderEnabled else { return }
         if settings.soundEnabled { soundPlayer.play(settings: settings) }
         let codexForeground = NSWorkspace.shared.frontmostApplication?.bundleIdentifier == "com.openai.codex"

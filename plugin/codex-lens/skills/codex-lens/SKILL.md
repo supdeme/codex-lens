@@ -7,6 +7,8 @@ description: Use when the user asks about Codex Lens, today's local estimated Co
 
 Codex Lens combines an official-format Codex plugin for discovery, setup guidance and local diagnostics with a native Mac companion app that draws quiet overlays beside Codex's own controls.
 
+In the v0.2 focused build, only elapsed time, completed-reply cost/tokens and today's estimate are exposed. Alert delivery described below is source-reserved for a separate future notification tool and is dormant in the current app.
+
 ## Read local estimates
 
 When the user asks how much this Mac has spent today or whether Codex Lens sees the current turn, run:

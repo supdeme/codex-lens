@@ -1,7 +1,7 @@
 {
   "name": "codex-lens",
-  "version": "0.1.8",
-  "description": "查看 Codex 本机估算费用与 token，并安装、诊断 Codex Lens Mac 伴随程序。",
+  "version": "0.2.0",
+  "description": "查看 Codex 本机估算费用、实时用时与 token，并诊断 Codex Lens Mac 伴随程序。",
   "author": {
     "name": "supdeme",
     "url": "https://github.com/supdeme"
@@ -13,8 +13,8 @@
   "skills": "./skills/",
   "interface": {
     "displayName": "Codex Lens",
-    "shortDescription": "费用、用时与完成提醒",
-    "longDescription": "在对话中查询 Codex 本机估算费用和 token，并引导安装 Mac 伴随程序，以显示实时用时、每条回复费用、完成音效、系统通知及 Apple Watch 推送。",
+    "shortDescription": "实时用时、费用与 token",
+    "longDescription": "在对话中查询 Codex 本机估算费用和 token，并诊断 Mac 伴随程序。当前专注版显示实时用时、每条回复费用与 token；通知提醒预留给后续独立工具。",
     "developerName": "supdeme",
     "category": "Productivity",
     "brandColor": "#79DCB3",

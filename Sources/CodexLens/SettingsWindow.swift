@@ -34,9 +34,8 @@ struct LensSettingsView: View {
                 header
                 if !status.accessibilityTrusted { permissionBanner }
                 overview
-                reminderCard
-                phoneCard
                 displayCard
+                focusNotice
                 footer
             }
             .padding(24)
@@ -54,7 +53,7 @@ struct LensSettingsView: View {
             }.frame(width: 42, height: 42)
             VStack(alignment: .leading, spacing: 3) {
                 Text("Codex Lens").font(.system(size: 20, weight: .semibold)).foregroundStyle(Color.lensInk)
-                Text("每条回复的费用、token、实时用时与完成提醒").font(.system(size: 11.5)).foregroundStyle(Color.lensMuted)
+                Text("专注实时用时、每条回复费用与 token").font(.system(size: 11.5)).foregroundStyle(Color.lensMuted)
             }
             Spacer()
             HStack(spacing: 6) {
@@ -263,6 +262,20 @@ struct LensSettingsView: View {
         }
         .background(cardBackground)
         .opacity(settings.reminderEnabled ? 1 : 0.76)
+    }
+
+    private var focusNotice: some View {
+        HStack(alignment: .top, spacing: 10) {
+            Image(systemName: "scope").font(.system(size: 15, weight: .medium)).foregroundStyle(Color.lensGreen)
+            VStack(alignment: .leading, spacing: 3) {
+                Text("当前专注版只处理时间与费用").font(.system(size: 12, weight: .semibold)).foregroundStyle(Color.lensInk)
+                Text("完成提示音、应用内弹窗、系统通知和手机／Apple Watch 推送已从本版本界面移出并暂停触发，后续由独立通知工具提供。").font(.system(size: 10.5)).foregroundStyle(Color.lensMuted).fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer()
+        }
+        .padding(14)
+        .background(RoundedRectangle(cornerRadius: 14).fill(Color.lensGreen.opacity(0.045)))
+        .overlay(RoundedRectangle(cornerRadius: 14).stroke(Color.lensGreen.opacity(0.12), lineWidth: 1))
     }
 
     private var footer: some View {
