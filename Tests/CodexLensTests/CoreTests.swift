@@ -146,19 +146,23 @@ final class CoreTests: XCTestCase {
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
         defaults.set(false, forKey: "overlaysEnabled")
+        defaults.set(false, forKey: "overlayGlassBackgroundEnabled")
         defaults.set("below", forKey: "timerPlacement")
         defaults.set(17.0, forKey: "timerOffsetX")
         defaults.set("legacy-placeholder", forKey: "barkURL")
 
         let settings = AppSettings(defaults: defaults)
         XCTAssertFalse(settings.overlaysEnabled)
+        XCTAssertFalse(settings.overlayGlassBackgroundEnabled)
         XCTAssertEqual(settings.timerPlacement, "below")
         XCTAssertEqual(settings.timerOffsetX, 17)
         XCTAssertEqual(defaults.string(forKey: "barkURL"), "legacy-placeholder")
 
         settings.overlaysEnabled = true
+        settings.overlayGlassBackgroundEnabled = true
         settings.timerOffsetY = -4
         XCTAssertTrue(defaults.bool(forKey: "overlaysEnabled"))
+        XCTAssertTrue(defaults.bool(forKey: "overlayGlassBackgroundEnabled"))
         XCTAssertEqual(defaults.double(forKey: "timerOffsetY"), -4)
         XCTAssertEqual(defaults.string(forKey: "barkURL"), "legacy-placeholder")
     }

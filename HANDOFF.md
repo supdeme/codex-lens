@@ -1,6 +1,6 @@
 # Codex Lens 开发交接
 
-> 更新时间：2026-12-29。接手时先读本文件与 README，再以最新提交、测试和已安装应用的实际行为为准。上一版交接基线为 `aacc6a7`，当前发布版本为 v0.4.6。
+> 更新时间：2026-12-29。接手时先读本文件与 README，再以最新提交、测试和已安装应用的实际行为为准。上一版交接基线为 `aacc6a7`，当前发布版本为 v0.5.0。
 
 ## 一、产品边界
 
@@ -12,7 +12,7 @@
 - 坚持 Mac 优先、本地只读日志、低资源、不改 Codex 应用包或签名。
 - 用户计划以后扩展到 Windows 等平台，但明确要求先把 Mac 体验做好；当前不要把工程时间分给其他平台。
 
-## 二、v0.4.1–v0.4.6 已完成
+## 二、v0.4.1–v0.5.0 已完成
 
 ### 冷启动与内存
 
@@ -73,6 +73,17 @@
 - v0.4.5 已完成的文字居中、固定轨道弹簧和 Liquid Glass 设置页全部保留；只撤回图标，不影响其他功能。
 - 候选稿只保存在被忽略的 `work/icon-concepts/`，不会擅自替换主图标：A 原始版；B 原版去底栏并居中；C 液态玻璃计时；D 透镜光球。对照图为 `work/icon-concepts/contact-sheet.png`，各候选 SVG 与 1024 px PNG 同目录。
 - 用户选定候选前，发布与安装版保持 A 原始版。README 使用 `docs/assets/app-icon-original.png`；v0.4.5 的实验预览图已从仓库候选外文档移除。
+
+### v0.5.0 顶部纯文字／玻璃模式、原生控件与 B 图标
+
+- `AppSettings` 新增 `overlayGlassBackgroundEnabled`（UserDefaults 同名键，默认 `true`）。设置页在总叠加开关下提供“显示玻璃胶囊背景”原生开关；关闭后时间、上一轮、今日估算和底栏标签统一隐藏底板，只绘制带轻微阴影的文字。CUA 实际切换为 off 后确认偏好写为 `0`，无背景窗口仍保持 `188×22` 布局并只显示文字。
+- 玻璃模式不再使用偏灰的 regular tint。macOS 26+ 改用 `NSGlassEffectView.style = .clear` 与轻微冷青 tint；新增 `LensOverlayChromeView` 在运行时切换玻璃／纯文字视图，`OverlayGlassFinishView` 绘制顶部白→透明→浅蓝反射、渐变描边和一条克制高光。新截图见 `docs/assets/ui-glass-hud.jpg`。
+- 系统开关与滑杆移除绿色 override，改用 macOS 原生蓝色 Liquid Glass 外观；滑杆由带密集刻度的 `step: 1` 改为无刻度连续滑轨。Binding 仍将偏移量量化到整数，避免 SwiftUI 初始化时写入 `0.48671875` 一类小数；启动后读取确认 `timerOffsetX` 保持未写入，AX 初始值准确为 0。
+- 删除设置页已废弃的“主应用只负责时间与费用／Notify”说明卡。底部“重新检测权限／重置旧授权”改用 15 pt 连续圆角、30 pt 高的交互式玻璃胶囊，与窗口和其他胶囊统一；滑杆不再放进深色方槽。窗口内容高度调整为 680 pt，底部胶囊完整可见。
+- 用户选定候选 **B · 原版去底栏**。`Resources/AppIcon.svg` 现为 B，移除底部横向状态条并把原表盘居中；`.icns` 重建后 SHA-256 为 `a0a8bb7dbfa5754e4bfc7e307b42cafb99f1fb553e21b036fc9671f65ff409d3`。`docs/assets/app-icon.png` 为 B 预览，候选对照图仍保留在 `work/icon-concepts/`。
+- 最新设置页截图为 `docs/assets/ui-glass-settings.jpg`：包含纯文字／玻璃底板开关，开关与滑杆为系统原生蓝色，废弃说明卡已消失，底部按钮为一致胶囊圆角。
+- “每个会话顶部显示不同内容”仍未实现；用户明确把它放在本轮 UI 修复之后。
+- v0.5.0 安装版普通启动前 5 秒累计 CPU 约 1.04–1.07 秒；两块 clear glass 胶囊及可切换纯文字标签可见时 footprint 约 46 MB，空闲后回落到约 0.4% 以下。相较 v0.4.6 的 41 MB／0.94 秒增加约 5 MB 与 0.1 CPU 秒，来自 clear glass 与双显示模式，仍远低于旧版启动 12 秒满载。
 
 ### 插件入口
 

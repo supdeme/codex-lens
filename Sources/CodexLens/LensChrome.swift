@@ -27,29 +27,73 @@ enum LensChrome {
         return fallback
     }
 
-    static func makeOverlayBackdrop(label: NSTextField) -> NSView {
-        let holder = NSView()
-        holder.wantsLayer = true
-        holder.addSubview(label)
+    static func makeOverlayBackdrop(glassLabel: NSTextField, plainLabel: NSTextField) -> LensOverlayChromeView {
+        LensOverlayChromeView(glassLabel: glassLabel, plainLabel: plainLabel)
+    }
+
+    private static func pin(_ child: NSView, to parent: NSView) {
+        child.translatesAutoresizingMaskIntoConstraints = false
+        NSLayoutConstraint.activate([
+            child.leadingAnchor.constraint(equalTo: parent.leadingAnchor),
+            child.trailingAnchor.constraint(equalTo: parent.trailingAnchor),
+            child.topAnchor.constraint(equalTo: parent.topAnchor),
+            child.bottomAnchor.constraint(equalTo: parent.bottomAnchor),
+        ])
+    }
+}
+
+/// Switches between a refractive glass capsule and bare, shadowed text without recreating panels.
+final class LensOverlayChromeView: NSView {
+    private let glassBackdrop: NSView
+    private let plainLabel: NSTextField
+    private var showsBackdrop = true
+
+    init(glassLabel: NSTextField, plainLabel: NSTextField) {
+        self.plainLabel = plainLabel
+        self.glassBackdrop = Self.makeGlassBackdrop(label: glassLabel)
+        super.init(frame: .zero)
+        wantsLayer = true
+        layer?.backgroundColor = NSColor.clear.cgColor
+
+        addSubview(glassBackdrop)
+        Self.pin(glassBackdrop, to: self)
+
+        plainLabel.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(plainLabel)
+        NSLayoutConstraint.activate([
+            plainLabel.centerXAnchor.constraint(equalTo: centerXAnchor),
+            plainLabel.centerYAnchor.constraint(equalTo: centerYAnchor),
+        ])
+        plainLabel.isHidden = true
+    }
+
+    required init?(coder: NSCoder) { nil }
+
+    func setShowsBackdrop(_ show: Bool) {
+        guard showsBackdrop != show else { return }
+        showsBackdrop = show
+        glassBackdrop.isHidden = !show
+        plainLabel.isHidden = show
+    }
+
+    private static func makeGlassBackdrop(label: NSTextField) -> NSView {
+        let finish = OverlayGlassFinishView()
+        finish.addSubview(label)
         label.translatesAutoresizingMaskIntoConstraints = false
         NSLayoutConstraint.activate([
-            // Center the label's intrinsic size instead of stretching it edge-to-edge. NSTextField
-            // draws attributed glyphs from the label origin when no paragraph style is embedded;
-            // stretching left-aligned the timer text because its pill is wider than the glyphs.
-            label.centerXAnchor.constraint(equalTo: holder.centerXAnchor),
-            // Do not pin the label's intrinsic 14 pt height to both vertical edges. That let
-            // Auto Layout compress the 22 pt glass panel to 14 pt, leaving the capsule visually
-            // thinner than the layout frame and clipping its Liquid Glass edge treatment.
-            label.centerYAnchor.constraint(equalTo: holder.centerYAnchor),
+            label.centerXAnchor.constraint(equalTo: finish.centerXAnchor),
+            label.centerYAnchor.constraint(equalTo: finish.centerYAnchor),
         ])
 
         if #available(macOS 26.0, *) {
             let glass = NSGlassEffectView()
-            glass.style = .regular
+            // Clear glass keeps the title bar visible through the capsule instead of painting an
+            // opaque grey oval. The finish view contributes the specular rim and cool reflection.
+            glass.style = .clear
             glass.cornerRadius = 11
-            glass.tintColor = NSColor(srgbRed: 0.035, green: 0.075, blue: 0.067, alpha: 0.68)
-            glass.contentView = holder
-            pin(holder, to: glass)
+            glass.tintColor = NSColor(srgbRed: 0.10, green: 0.27, blue: 0.24, alpha: 0.20)
+            glass.contentView = finish
+            pin(finish, to: glass)
             return glass
         }
 
@@ -60,10 +104,8 @@ enum LensChrome {
         fallback.wantsLayer = true
         fallback.layer?.cornerRadius = 11
         fallback.layer?.masksToBounds = true
-        fallback.layer?.borderWidth = 0.75
-        fallback.layer?.borderColor = NSColor.white.withAlphaComponent(0.16).cgColor
-        fallback.addSubview(holder)
-        pin(holder, to: fallback)
+        fallback.addSubview(finish)
+        pin(finish, to: fallback)
         return fallback
     }
 
@@ -75,6 +117,36 @@ enum LensChrome {
             child.topAnchor.constraint(equalTo: parent.topAnchor),
             child.bottomAnchor.constraint(equalTo: parent.bottomAnchor),
         ])
+    }
+}
+
+private final class OverlayGlassFinishView: NSView {
+    override func draw(_ dirtyRect: NSRect) {
+        guard let context = NSGraphicsContext.current?.cgContext else { return }
+        context.saveGState()
+        let body = NSBezierPath(roundedRect: bounds, xRadius: bounds.height / 2, yRadius: bounds.height / 2)
+        body.addClip()
+
+        let gloss = NSGradient(colorsAndLocations:
+            (NSColor.white.withAlphaComponent(0.24), 0.0),
+            (NSColor.white.withAlphaComponent(0.055), 0.42),
+            (NSColor.clear, 0.62),
+            (NSColor(srgbRed: 0.48, green: 0.78, blue: 1.0, alpha: 0.07), 1.0)
+        )
+        gloss?.draw(in: bounds, angle: -90)
+
+        let rim = NSBezierPath(roundedRect: bounds.insetBy(dx: 0.65, dy: 0.65), xRadius: bounds.height / 2 - 0.65, yRadius: bounds.height / 2 - 0.65)
+        rim.lineWidth = 1.1
+        NSGradient(
+            starting: NSColor.white.withAlphaComponent(0.62),
+            ending: NSColor.white.withAlphaComponent(0.08)
+        )?.draw(in: rim, angle: -90)
+
+        // A single restrained specular glint near the leading edge makes the capsule read as glass.
+        let glint = NSBezierPath(roundedRect: NSRect(x: 10, y: bounds.height - 6, width: min(30, bounds.width * 0.24), height: 2), xRadius: 1, yRadius: 1)
+        NSColor.white.withAlphaComponent(0.26).setFill()
+        glint.fill()
+        context.restoreGState()
     }
 }
 

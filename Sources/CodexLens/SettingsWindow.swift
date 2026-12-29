@@ -56,14 +56,13 @@ struct LensSettingsView: View {
                     if !status.accessibilityTrusted { permissionBanner }
                     overview
                     displayCard
-                    focusNotice
                     footer
                 }
                 .padding(24)
             }
             .scrollIndicators(.hidden)
         }
-        .frame(minWidth: 650, idealWidth: 650, minHeight: 710, idealHeight: 710)
+        .frame(minWidth: 650, idealWidth: 650, minHeight: 680, idealHeight: 680)
         .preferredColorScheme(.dark)
     }
 
@@ -163,6 +162,9 @@ struct LensSettingsView: View {
             sectionTitle("聊天界面显示", subtitle: "以置顶玻璃薄层贴在原生控件旁边，不修改 Codex 应用本身")
             toggleRow("启用界面叠加显示", detail: "关闭后不绘制计时、结果条与今日估算", isOn: $settings.overlaysEnabled)
             divider
+            toggleRow("显示玻璃胶囊背景", detail: "关闭后计时、结果与今日估算只保留文字，背景完全透明", isOn: $settings.overlayGlassBackgroundEnabled)
+                .disabled(!settings.overlaysEnabled)
+            divider
             toggleRow("实时用时", detail: "本轮运行期间持续显示已经等待多久", isOn: $settings.liveTimerEnabled)
                 .disabled(!settings.overlaysEnabled)
             if settings.liveTimerEnabled && settings.overlaysEnabled {
@@ -195,28 +197,6 @@ struct LensSettingsView: View {
         .opacity(settings.overlaysEnabled ? 1 : 0.76)
     }
 
-    private var focusNotice: some View {
-        HStack(alignment: .top, spacing: 11) {
-            Image(systemName: "scope")
-                .font(.system(size: 15, weight: .semibold))
-                .foregroundStyle(Color.lensGreen)
-                .frame(width: 26, height: 26)
-                .lensGlassSurface(cornerRadius: 9, tint: Color.lensGreen.opacity(0.10))
-            VStack(alignment: .leading, spacing: 3) {
-                Text("主应用只负责时间与费用")
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(Color.lensInk)
-                Text("声音、弹窗、系统通知和手机／Apple Watch 推送由同仓库独立的 Codex Lens Notify 提供；主应用不会启动它。")
-                    .font(.system(size: 10.5))
-                    .foregroundStyle(Color.lensMuted)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            Spacer()
-        }
-        .padding(15)
-        .lensGlassSurface(cornerRadius: 22, tint: Color.lensGreen.opacity(0.06))
-    }
-
     private var footer: some View {
         HStack(spacing: 8) {
             Text(footerStatus)
@@ -224,17 +204,25 @@ struct LensSettingsView: View {
                 .foregroundStyle(Color.lensMuted)
             Spacer()
             if !status.accessibilityTrusted {
-                Button("重置旧授权", action: onResetAccessibility)
-                    .font(.system(size: 10.5, weight: .semibold))
-                    .foregroundStyle(Color.orange.opacity(0.94))
-                    .lensGlassButton()
+                footerButton("重置旧授权", color: Color.orange.opacity(0.94), action: onResetAccessibility)
             }
-            Button("重新检测权限", action: onAccessibility)
-                .font(.system(size: 10.5, weight: .semibold))
-                .lensGlassButton()
+            footerButton("重新检测权限", color: Color.lensInk, action: onAccessibility)
         }
         .padding(.horizontal, 2)
         .padding(.top, 2)
+    }
+
+    private func footerButton(_ title: String, color: Color, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title)
+                .font(.system(size: 10.5, weight: .semibold))
+                .foregroundStyle(color)
+                .padding(.horizontal, 14)
+                .frame(height: 30)
+                .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .lensGlassSurface(cornerRadius: 15, tint: Color.lensGreen.opacity(0.08), interactive: true)
     }
 
     private var footerStatus: String {
@@ -326,21 +314,22 @@ struct LensSettingsView: View {
     }
 
     private func offsetRow(title: String, value: Binding<Double>, range: ClosedRange<Double>) -> some View {
-        HStack(spacing: 9) {
+        let wholePointValue = Binding<Double>(
+            get: { value.wrappedValue },
+            set: { proposed in
+                let rounded = proposed.rounded()
+                if rounded != value.wrappedValue { value.wrappedValue = rounded }
+            }
+        )
+        return HStack(spacing: 9) {
             Text(title)
                 .font(.system(size: 10.5, weight: .medium))
                 .foregroundStyle(Color.lensMuted)
                 .frame(width: 52, alignment: .leading)
-            Slider(value: value, in: range, step: 1)
-                .tint(Color(red: 0.38, green: 0.82, blue: 0.67))
-                .padding(.horizontal, 10)
-                .frame(height: 28)
-                .background {
-                    Capsule().fill(Color.black.opacity(0.22))
-                }
-                .overlay {
-                    Capsule().stroke(Color.white.opacity(0.09), lineWidth: 0.8)
-                }
+            Slider(value: wholePointValue, in: range)
+                .controlSize(.regular)
+                .frame(height: 24)
+                .tint(.blue)
             Text(String(format: "%+.0f pt", value.wrappedValue))
                 .font(.system(size: 10, weight: .medium, design: .monospaced))
                 .foregroundStyle(Color.lensMuted)
@@ -377,7 +366,7 @@ struct LensSettingsView: View {
             Toggle("", isOn: isOn)
                 .labelsHidden()
                 .toggleStyle(.switch)
-                .tint(Color(red: 0.28, green: 0.70, blue: 0.55))
+                .tint(.blue)
         }
         .padding(.horizontal, 15)
         .padding(.vertical, 10)
@@ -408,7 +397,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         self.onAccessibility = onAccessibility
         self.onResetAccessibility = onResetAccessibility
         let window = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 650, height: 710),
+            contentRect: NSRect(x: 0, y: 0, width: 650, height: 680),
             styleMask: [.titled, .closable, .miniaturizable, .fullSizeContentView],
             backing: .buffered,
             defer: false

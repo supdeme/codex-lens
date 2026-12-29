@@ -9,6 +9,7 @@ final class AppSettings: ObservableObject {
     private var loading = true
 
     @Published var overlaysEnabled: Bool { didSet { store(overlaysEnabled, "overlaysEnabled") } }
+    @Published var overlayGlassBackgroundEnabled: Bool { didSet { store(overlayGlassBackgroundEnabled, "overlayGlassBackgroundEnabled") } }
     @Published var completedBadgesEnabled: Bool { didSet { store(completedBadgesEnabled, "completedBadgesEnabled") } }
     @Published var liveTimerEnabled: Bool { didSet { store(liveTimerEnabled, "liveTimerEnabled") } }
     @Published var timerPlacement: String { didSet { store(timerPlacement, "timerPlacement") } }
@@ -19,6 +20,7 @@ final class AppSettings: ObservableObject {
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
         overlaysEnabled = defaults.object(forKey: "overlaysEnabled") as? Bool ?? true
+        overlayGlassBackgroundEnabled = defaults.object(forKey: "overlayGlassBackgroundEnabled") as? Bool ?? true
         completedBadgesEnabled = defaults.object(forKey: "completedBadgesEnabled") as? Bool ?? true
         liveTimerEnabled = defaults.object(forKey: "liveTimerEnabled") as? Bool ?? true
         timerPlacement = defaults.string(forKey: "timerPlacement") ?? "fixed"

@@ -2,7 +2,9 @@ import AppKit
 import CodexLensCore
 
 private final class OverlayTextPanel: NSPanel {
-    let label = NSTextField(labelWithAttributedString: NSAttributedString(string: ""))
+    private let glassLabel = NSTextField(labelWithAttributedString: NSAttributedString(string: ""))
+    private let plainLabel = NSTextField(labelWithAttributedString: NSAttributedString(string: ""))
+    private lazy var chrome = LensChrome.makeOverlayBackdrop(glassLabel: glassLabel, plainLabel: plainLabel)
     var relativeAX = CGPoint.zero
 
     init() {
@@ -18,29 +20,38 @@ private final class OverlayTextPanel: NSPanel {
         // system overlays so a menu-bar companion never floats over system UI.
         level = .floating
         collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle]
-        label.lineBreakMode = .byClipping
-        label.maximumNumberOfLines = 1
-        label.drawsBackground = false
-        label.isBordered = false
-        label.isEditable = false
-        label.isSelectable = false
-        label.isHidden = false
-        label.usesSingleLineMode = true
-        label.alignment = .center
-        label.cell?.wraps = false
-        label.cell?.isScrollable = false
-        label.cell?.lineBreakMode = .byClipping
-        contentView = LensChrome.makeOverlayBackdrop(label: label)
+        for label in [glassLabel, plainLabel] {
+            label.lineBreakMode = .byClipping
+            label.maximumNumberOfLines = 1
+            label.drawsBackground = false
+            label.isBordered = false
+            label.isEditable = false
+            label.isSelectable = false
+            label.isHidden = false
+            label.usesSingleLineMode = true
+            label.alignment = .center
+            label.cell?.wraps = false
+            label.cell?.isScrollable = false
+            label.cell?.lineBreakMode = .byClipping
+        }
+        let textShadow = NSShadow()
+        textShadow.shadowColor = NSColor.black.withAlphaComponent(0.72)
+        textShadow.shadowBlurRadius = 3.5
+        textShadow.shadowOffset = NSSize(width: 0, height: -1)
+        plainLabel.shadow = textShadow
+        contentView = chrome
     }
 
     override var canBecomeKey: Bool { false }
     override var canBecomeMain: Bool { false }
 
-    func set(_ text: NSAttributedString, size: NSSize, axRect: NSRect, screenMaxY: CGFloat) {
+    func set(_ text: NSAttributedString, size: NSSize, axRect: NSRect, screenMaxY: CGFloat, showsBackdrop: Bool) {
         let origin = NSPoint(x: axRect.minX, y: screenMaxY - axRect.maxY)
         let target = NSRect(origin: origin, size: size)
-        if isVisible, frame.equalTo(target), label.attributedStringValue.string == text.string { return }
-        label.attributedStringValue = text
+        chrome.setShowsBackdrop(showsBackdrop)
+        if isVisible, frame.equalTo(target), glassLabel.attributedStringValue.string == text.string { return }
+        glassLabel.attributedStringValue = text
+        plainLabel.attributedStringValue = text
         setFrame(target, display: true)
         orderFrontRegardless()
     }
@@ -111,7 +122,7 @@ final class OverlayController {
                 height: size.height
             )
             timerPanel.relativeAX = CGPoint(x: rect.minX - snapshot.window.x, y: rect.minY - snapshot.window.y)
-            timerPanel.set(text, size: size, axRect: rect, screenMaxY: screenMaxY)
+            timerPanel.set(text, size: size, axRect: rect, screenMaxY: screenMaxY, showsBackdrop: settings.overlayGlassBackgroundEnabled)
         } else if thread?.activeTurn == nil, settings.completedBadgesEnabled,
                   let turn = thread?.completedTurns.last, turn.costCNY > 0 || turn.usage.total > 0 {
             // The native transcript virtualizes long conversations, so footer anchors are not
@@ -127,7 +138,7 @@ final class OverlayController {
             let size = NSSize(width: ceil(text.size().width) + 30, height: 22)
             let rect = NSRect(x: snapshot.window.maxX - 500 + CGFloat(settings.timerOffsetX), y: snapshot.window.y + 10 + CGFloat(settings.timerOffsetY), width: size.width, height: size.height)
             timerPanel.relativeAX = CGPoint(x: rect.minX - snapshot.window.x, y: rect.minY - snapshot.window.y)
-            timerPanel.set(text, size: size, axRect: rect, screenMaxY: screenMaxY)
+            timerPanel.set(text, size: size, axRect: rect, screenMaxY: screenMaxY, showsBackdrop: settings.overlayGlassBackgroundEnabled)
         } else {
             timerPanel.orderOut(nil)
         }
@@ -158,7 +169,7 @@ final class OverlayController {
                 let size = NSSize(width: ceil(text.size().width) + 24, height: 22)
                 let rect = NSRect(x: footer.afterTimeX + 10, y: footer.midY - size.height / 2, width: size.width, height: size.height)
                 panel.relativeAX = CGPoint(x: rect.minX - snapshot.window.x, y: rect.minY - snapshot.window.y)
-                panel.set(text, size: size, axRect: rect, screenMaxY: screenMaxY)
+                panel.set(text, size: size, axRect: rect, screenMaxY: screenMaxY, showsBackdrop: settings.overlayGlassBackgroundEnabled)
             }
         }
         for (id, panel) in badgePanels where !visibleBadgeIDs.contains(id) {
@@ -171,7 +182,7 @@ final class OverlayController {
             let size = NSSize(width: ceil(text.size().width) + 20, height: 22)
             let rect = NSRect(x: snapshot.window.maxX - 82 - size.width, y: snapshot.window.y + 10, width: size.width, height: size.height)
             hudPanel.relativeAX = CGPoint(x: rect.minX - snapshot.window.x, y: rect.minY - snapshot.window.y)
-            hudPanel.set(text, size: size, axRect: rect, screenMaxY: screenMaxY)
+            hudPanel.set(text, size: size, axRect: rect, screenMaxY: screenMaxY, showsBackdrop: settings.overlayGlassBackgroundEnabled)
         } else {
             hudPanel.orderOut(nil)
         }
