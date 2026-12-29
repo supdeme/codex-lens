@@ -2,9 +2,9 @@
 
 > 给 Codex Mac 客户端用的轻量原生伴随应用：实时显示本轮用时，每轮结束后稳定保留估算费用和 token，不修改 Codex 应用包。
 
-**状态：v0.4.5 Mac 专注预览版。** 主应用只负责实时用时、每轮费用、今日估算和显示位置。默认固定跟随 Codex 窗口；下一轮开始时从上一轮结果切回计时。界面拥抱 macOS 原生 Liquid Glass：新系统使用系统玻璃材质，旧系统回退到系统模糊材质。声音、弹窗、系统通知和手机推送全部留在同仓库独立的 `notify-macos/`，主应用不会加载或启动它们。
+**状态：v0.4.6 Mac 专注预览版。** 主应用只负责实时用时、每轮费用、今日估算和显示位置。默认固定跟随 Codex 窗口；下一轮开始时从上一轮结果切回计时。界面拥抱 macOS 原生 Liquid Glass：新系统使用系统玻璃材质，旧系统回退到系统模糊材质。声音、弹窗、系统通知和手机推送全部留在同仓库独立的 `notify-macos/`，主应用不会加载或启动它们。
 
-<img src="docs/assets/app-icon-glass.png" width="104" align="right" alt="Codex Lens Liquid Glass 图标">
+<img src="docs/assets/app-icon-original.png" width="104" align="right" alt="Codex Lens 原始计时图标">
 
 <img src="docs/assets/ui-glass-settings.jpg" width="650" alt="Codex Lens v0.4.3 Liquid Glass 设置页">
 
@@ -14,7 +14,7 @@
 - **每轮结果条**：本轮完成后，在原固定位置显示 `上一轮 ¥0.1234 · 8.87M tokens`，一直保留到下一轮开始；原生回答底栏恰好可定位时，仍可附加回答后的费用标签。
 - **今日估算**：在标题栏右侧汇总这台 Mac 今天读到的估算花费和总 token。
 - **Liquid Glass 界面**：设置页使用整窗原生玻璃、分层玻璃卡片、交互式玻璃按钮和深色玻璃滑槽；位置选择器由固定 96 pt 轨道的同一块玻璃指示片以显式偏移弹簧滑动，连续点击会从当前动画位置平滑转向。标题栏计时、完成结果与底部标签使用完整 22 pt 高度的玻璃胶囊，文字按固有宽度水平、垂直居中。
-- **新 Liquid Glass 图标**：去掉旧的表盘指针、底部长条和任何货币符号。中央是一枚多切面的液态玻璃棱镜，呼应 Lens 品牌并抽象表达费用与价值；未闭合进度光环表示用时，缺口中的三颗薄荷绿到浅蓝玻璃珠子表示 token 流入与输出。源码在 `Resources/AppIcon.svg`，可用 `scripts/build-icon.sh` 重建 `.icns`。
+- **图标恢复原始版**：v0.4.5 的棱镜实验图标已撤回，源码、`.icns` 与安装版均恢复最初的深绿色计时图标。原始 SVG 仍是 `Resources/AppIcon.svg`，`scripts/build-icon.sh` 可从它重建 `.icns`；其他候选未选中前不会替换主图标。
 - **位置可调**：默认“固定位置”，也可选“状态右侧”或“状态下方”，并做水平和垂直微调。拖动 Codex 窗口时，伴随层按屏幕刷新节奏跟随。
 - **安静且本地优先**：只读本机会话日志，不写入 Codex 日志；主应用不响铃、不弹窗、不请求通知权限、不读取推送凭据。
 
@@ -26,10 +26,10 @@ Codex 官方插件可以打包技能、MCP 工具、钩子和资源，但当前 
 
 ## Mac 预览版
 
-从 Releases 下载 `Codex-Lens-0.4.5-macOS-universal.zip`，解压后将 `Codex Lens.app` 放入“应用程序”。同时提供同名 SHA-256 文件；也可以在终端运行：
+从 Releases 下载 `Codex-Lens-0.4.6-macOS-universal.zip`，解压后将 `Codex Lens.app` 放入“应用程序”。同时提供同名 SHA-256 文件；也可以在终端运行：
 
 ```bash
-shasum -a 256 "Codex-Lens-0.4.5-macOS-universal.zip"
+shasum -a 256 "Codex-Lens-0.4.6-macOS-universal.zip"
 ```
 
 这是 **ad-hoc 签名、尚未经过 Apple 公证的预览包**。如果 macOS 第一次阻止打开，在 Finder 中对应用右键 →“打开”。只对确认来自本仓库的构建使用以下处理：

@@ -1,6 +1,6 @@
 # Codex Lens 开发交接
 
-> 更新时间：2026-12-29。接手时先读本文件与 README，再以最新提交、测试和已安装应用的实际行为为准。上一版交接基线为 `aacc6a7`，当前发布版本为 v0.4.5。
+> 更新时间：2026-12-29。接手时先读本文件与 README，再以最新提交、测试和已安装应用的实际行为为准。上一版交接基线为 `aacc6a7`，当前发布版本为 v0.4.6。
 
 ## 一、产品边界
 
@@ -12,7 +12,7 @@
 - 坚持 Mac 优先、本地只读日志、低资源、不改 Codex 应用包或签名。
 - 用户计划以后扩展到 Windows 等平台，但明确要求先把 Mac 体验做好；当前不要把工程时间分给其他平台。
 
-## 二、v0.4.1–v0.4.5 已完成
+## 二、v0.4.1–v0.4.6 已完成
 
 ### 冷启动与内存
 
@@ -58,12 +58,21 @@
 
 ### v0.4.5 居中、固定轨道弹簧与新图标
 
+> v0.4.5 的棱镜实验图标已被用户否决，并在 v0.4.6 撤回；以下保留实现历史，当前图标行为以 v0.4.6 为准。
+
 - 叠加文字仍有左偏的根因是 `NSTextField` 虽设置了 `alignment = .center`，但 attributed string 没嵌入段落样式；水平 leading／trailing 拉伸后字形从标签原点左绘。截图实测旧计时胶囊宽 200 px，文字左侧约 21 px、右侧约 42 px。现在只约束 `centerX`、`centerY`，保留标签固有宽度；实测修复后计时文字左右留白为 32／31–32 px（阈值 12–25），误差不超过 1 个 Retina 像素；结果条两侧同样约 31 px。
 - 选择器不再使用跨分支 `matchedGeometryEffect`。三项固定为 96 pt 宽、3 pt 间距，同一块玻璃指示片直接按 `index × 99 pt` 偏移，使用 response 0.42、damping 0.80、blend 0.16 的弹簧。连续点击会从当前 presentation 位置重新定向；文字位于指示片上层，不会出现 GlassEffectContainer 的 z-order 覆盖。
 - 用户明确要求图标不再像“表”，并去掉底部长条；随后又明确要求不使用货币符号。定稿中央是一枚多切面液态玻璃棱镜，呼应 Lens 品牌并抽象表达费用与价值；未闭合进度环表示用时，缺口中的三颗玻璃珠子从薄荷绿过渡到浅蓝表示 token 流入／输出。图标不包含货币符号、时钟指针或底部横条。
 - 图标源为 `Resources/AppIcon.svg`，`scripts/build-icon.sh` 用 `qlmanage` 渲染 1024 px 透明 PNG，再经 `sips` 生成 16–1024 px iconset，最后用 `iconutil` 输出 `Resources/AppIcon.icns`。1024、128、32、16 px 都已目检；README 预览图位于 `docs/assets/app-icon-glass.png`。
 - 最新居中截图：`docs/assets/ui-glass-timer.jpg`、`docs/assets/ui-glass-receipt.jpg`。最新版本号 v0.4.5、build 17。用户要求“每个会话显示不同内容”的改动明确后置，本轮没有改其数据逻辑。
 - 安装版 v0.4.5 普通启动前 5 秒累计 CPU 约 0.94 秒，两块玻璃胶囊可见时 footprint 约 41 MB；新图标 `.icns` 已随 `/Applications/Codex Lens.app` 替换并核对 SHA-256 一致。
+
+### v0.4.6 恢复原始图标与候选稿
+
+- 用户明确表示 v0.4.5 的玻璃棱镜图标不好看，要求恢复最初图标，也可另行提供候选供选择。已从提交 `4d419a2` 恢复原始 `Resources/AppIcon.svg` 与 `Resources/AppIcon.icns`；恢复后的 `.icns` SHA-256 为 `ca053edaaf760a16b4fd5ff5b02fc878d937ccdef376f3e1566f60d99f753599`。
+- v0.4.5 已完成的文字居中、固定轨道弹簧和 Liquid Glass 设置页全部保留；只撤回图标，不影响其他功能。
+- 候选稿只保存在被忽略的 `work/icon-concepts/`，不会擅自替换主图标：A 原始版；B 原版去底栏并居中；C 液态玻璃计时；D 透镜光球。对照图为 `work/icon-concepts/contact-sheet.png`，各候选 SVG 与 1024 px PNG 同目录。
+- 用户选定候选前，发布与安装版保持 A 原始版。README 使用 `docs/assets/app-icon-original.png`；v0.4.5 的实验预览图已从仓库候选外文档移除。
 
 ### 插件入口
 
