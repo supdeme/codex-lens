@@ -30,16 +30,33 @@ public final class SessionMonitor {
         var threadID: String?
     }
 
+    private struct FileSignature: Equatable {
+        let size: Int?
+        let modifiedAt: Date?
+    }
+
     public let root: URL
-    private static let relevantLineMarkers = [
+    private static let relevantLineMarkers: [[UInt8]] = [
         "\"session_meta\"",
         "\"token_usage_record\"",
         "\"task_started\"",
         "\"task_complete\"",
-    ].map { Data($0.utf8) }
+    ].map { Array($0.utf8) }
+    private static let fractionalISO8601: ISO8601DateFormatter = {
+        let formatter = ISO8601DateFormatter()
+        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        return formatter
+    }()
+    private static let wholeSecondISO8601: ISO8601DateFormatter = {
+        let formatter = ISO8601DateFormatter()
+        formatter.formatOptions = [.withInternetDateTime]
+        return formatter
+    }()
+    private static let posix = Locale(identifier: "en_US_POSIX")
     private var cursors: [String: FileCursor] = [:]
     public private(set) var threads: [String: ThreadState] = [:]
     private var titles: [String: String] = [:]
+    private var titlesSignature: FileSignature?
 
     public var onCompletion: ((CompletionNotice) -> Void)?
     public var onChange: (() -> Void)?
@@ -85,16 +102,21 @@ public final class SessionMonitor {
     }
 
     public static func dayKey(_ date: Date) -> String {
-        let f = DateFormatter()
-        f.locale = Locale(identifier: "en_US_POSIX")
-        f.dateFormat = "yyyy-MM-dd"
-        return f.string(from: date)
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = .autoupdatingCurrent
+        let parts = calendar.dateComponents([.year, .month, .day], from: date)
+        guard let year = parts.year, let month = parts.month, let day = parts.day else { return "" }
+        return String(format: "%04d-%02d-%02d", locale: posix, year, month, day)
     }
 
     private func refreshTitles() {
         let home = FileManager.default.homeDirectoryForCurrentUser
         let index = home.appendingPathComponent(".codex/session_index.jsonl")
+        let values = try? index.resourceValues(forKeys: [.fileSizeKey, .contentModificationDateKey])
+        let signature = FileSignature(size: values?.fileSize, modifiedAt: values?.contentModificationDate)
+        guard signature != titlesSignature else { return }
         guard let data = try? Data(contentsOf: index), let text = String(data: data, encoding: .utf8) else { return }
+        titlesSignature = signature
         var updated: [String: String] = [:]
         for line in text.split(separator: "\n") {
             guard let obj = try? JSONSerialization.jsonObject(with: Data(line.utf8)) as? [String: Any],
@@ -204,7 +226,16 @@ public final class SessionMonitor {
 
     private static func isRelevant(_ line: Data.SubSequence) -> Bool {
         guard !line.isEmpty else { return false }
-        return relevantLineMarkers.contains { line.range(of: $0) != nil }
+        return line.withUnsafeBytes { bytes in
+            guard let base = bytes.baseAddress else { return false }
+            for marker in relevantLineMarkers {
+                let found = marker.withUnsafeBytes { needle in
+                    memmem(base, bytes.count, needle.baseAddress, needle.count) != nil
+                }
+                if found { return true }
+            }
+            return false
+        }
     }
 
     private func process(line: Data, cursor: inout FileCursor, notify: Bool) {
@@ -324,10 +355,6 @@ public final class SessionMonitor {
 
     private static func isoDate(_ raw: String?) -> Date? {
         guard let raw else { return nil }
-        let f = ISO8601DateFormatter()
-        f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        if let d = f.date(from: raw) { return d }
-        f.formatOptions = [.withInternetDateTime]
-        return f.date(from: raw)
+        return fractionalISO8601.date(from: raw) ?? wholeSecondISO8601.date(from: raw)
     }
 }

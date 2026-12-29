@@ -102,6 +102,13 @@ public struct MoneyTotals {
 
 public enum LensFormat {
     private static let posix = Locale(identifier: "en_US_POSIX")
+    private static let clockFormatter: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.locale = posix
+        formatter.timeZone = .autoupdatingCurrent
+        formatter.dateFormat = "HH:mm"
+        return formatter
+    }()
 
     public static func cost(_ value: Double) -> String {
         let decimals = abs(value) < 0.1 ? 4 : 2
@@ -148,9 +155,6 @@ public enum LensFormat {
     }
 
     public static func clock(_ date: Date) -> String {
-        let f = DateFormatter()
-        f.locale = posix
-        f.dateFormat = "HH:mm"
-        return f.string(from: date)
+        clockFormatter.string(from: date)
     }
 }
