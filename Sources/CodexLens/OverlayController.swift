@@ -20,6 +20,10 @@ private final class OverlayTextPanel: NSPanel {
         label.isEditable = false
         label.isSelectable = false
         label.isHidden = false
+        label.usesSingleLineMode = true
+        label.cell?.wraps = false
+        label.cell?.isScrollable = false
+        label.cell?.lineBreakMode = .byClipping
         contentView = label
     }
 
@@ -63,8 +67,8 @@ final class OverlayController {
                 string: LensFormat.elapsed(seconds),
                 attributes: [.font: NSFont.monospacedDigitSystemFont(ofSize: 11, weight: .medium), .foregroundColor: NSColor(srgbRed: 0.56, green: 0.62, blue: 0.59, alpha: 0.90)]
             ))
-            let size = NSSize(width: ceil(text.size().width) + 2, height: 18)
-            let rect = NSRect(x: status.maxX + 8, y: status.midY - 9, width: size.width, height: size.height)
+            let size = NSSize(width: ceil(text.size().width) + 30, height: 22)
+            let rect = NSRect(x: status.maxX + 8, y: status.midY - size.height / 2, width: size.width, height: size.height)
             timerPanel.set(text, size: size, axRect: rect, screenMaxY: screenMaxY)
         } else {
             timerPanel.orderOut(nil)
@@ -93,8 +97,8 @@ final class OverlayController {
                     return p
                 }()
                 let text = badgeText(cost: turn.costCNY, tokens: turn.usage.total)
-                let size = NSSize(width: ceil(text.size().width) + 2, height: 18)
-                let rect = NSRect(x: footer.afterTimeX + 10, y: footer.midY - 9, width: size.width, height: size.height)
+                let size = NSSize(width: ceil(text.size().width) + 24, height: 22)
+                let rect = NSRect(x: footer.afterTimeX + 10, y: footer.midY - size.height / 2, width: size.width, height: size.height)
                 panel.set(text, size: size, axRect: rect, screenMaxY: screenMaxY)
             }
         }
@@ -105,7 +109,7 @@ final class OverlayController {
         // A quiet account strip in the otherwise empty right side of the toolbar.
         if settings.hudEnabled {
             let text = hudText(totals)
-            let size = NSSize(width: ceil(text.size().width) + 4, height: 20)
+            let size = NSSize(width: ceil(text.size().width) + 20, height: 22)
             let rect = NSRect(x: snapshot.window.maxX - 82 - size.width, y: snapshot.window.y + 10, width: size.width, height: size.height)
             hudPanel.set(text, size: size, axRect: rect, screenMaxY: screenMaxY)
         } else {
