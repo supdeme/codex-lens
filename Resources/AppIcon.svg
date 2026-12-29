@@ -1,38 +1,123 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
   <defs>
-    <linearGradient id="bg" x1="120" y1="70" x2="900" y2="970" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#173c2e"/>
-      <stop offset="0.52" stop-color="#10251e"/>
-      <stop offset="1" stop-color="#0b1713"/>
+    <linearGradient id="body" x1="130" y1="90" x2="880" y2="960" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#1b6157"/>
+      <stop offset="0.38" stop-color="#0e3b38"/>
+      <stop offset="0.72" stop-color="#09272a"/>
+      <stop offset="1" stop-color="#07191f"/>
     </linearGradient>
-    <linearGradient id="mint" x1="290" y1="240" x2="750" y2="730" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#c1f8dc"/>
-      <stop offset="0.5" stop-color="#79dcb3"/>
-      <stop offset="1" stop-color="#48ad88"/>
-    </linearGradient>
-    <radialGradient id="glow" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(330 260) rotate(46) scale(580 520)">
-      <stop offset="0" stop-color="#7be1b6" stop-opacity=".26"/>
-      <stop offset="1" stop-color="#7be1b6" stop-opacity="0"/>
+    <radialGradient id="auroraMint" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(276 206) rotate(42) scale(690 610)">
+      <stop offset="0" stop-color="#9fffe3" stop-opacity=".47"/>
+      <stop offset=".46" stop-color="#5ddfc4" stop-opacity=".14"/>
+      <stop offset="1" stop-color="#5ddfc4" stop-opacity="0"/>
     </radialGradient>
-    <filter id="shadow" x="-20%" y="-20%" width="140%" height="150%">
-      <feDropShadow dx="0" dy="28" stdDeviation="34" flood-color="#000" flood-opacity=".42"/>
+    <radialGradient id="auroraBlue" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(818 828) rotate(-136) scale(550 460)">
+      <stop offset="0" stop-color="#68b9ff" stop-opacity=".33"/>
+      <stop offset=".55" stop-color="#4b8fd8" stop-opacity=".09"/>
+      <stop offset="1" stop-color="#4b8fd8" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="sheen" x1="512" y1="74" x2="512" y2="920" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#ffffff" stop-opacity=".30"/>
+      <stop offset=".24" stop-color="#d9fff7" stop-opacity=".085"/>
+      <stop offset=".58" stop-color="#ffffff" stop-opacity="0"/>
+      <stop offset="1" stop-color="#87d9ff" stop-opacity=".07"/>
+    </linearGradient>
+    <linearGradient id="rim" x1="180" y1="100" x2="860" y2="930" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#f2fffb" stop-opacity=".78"/>
+      <stop offset=".30" stop-color="#9affdf" stop-opacity=".38"/>
+      <stop offset=".62" stop-color="#ffffff" stop-opacity=".10"/>
+      <stop offset="1" stop-color="#8bcaff" stop-opacity=".30"/>
+    </linearGradient>
+    <radialGradient id="lensFill" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(410 360) rotate(52) scale(410 350)">
+      <stop offset="0" stop-color="#8df2dc" stop-opacity=".34"/>
+      <stop offset=".40" stop-color="#17534d" stop-opacity=".54"/>
+      <stop offset=".78" stop-color="#082422" stop-opacity=".84"/>
+      <stop offset="1" stop-color="#041312" stop-opacity=".95"/>
+    </radialGradient>
+    <linearGradient id="lensRim" x1="270" y1="280" x2="770" y2="750" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#e0fff9" stop-opacity=".82"/>
+      <stop offset=".36" stop-color="#7eead1" stop-opacity=".25"/>
+      <stop offset=".70" stop-color="#ffffff" stop-opacity=".06"/>
+      <stop offset="1" stop-color="#77b9ff" stop-opacity=".38"/>
+    </linearGradient>
+    <linearGradient id="arc" x1="322" y1="296" x2="704" y2="688" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#cafff0"/>
+      <stop offset=".38" stop-color="#77f1d3"/>
+      <stop offset=".72" stop-color="#4ddbd5"/>
+      <stop offset="1" stop-color="#65b9ff"/>
+    </linearGradient>
+    <linearGradient id="gem" x1="430" y1="372" x2="596" y2="642" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset=".42" stop-color="#b9fff0"/>
+      <stop offset=".76" stop-color="#73e5dc"/>
+      <stop offset="1" stop-color="#71b6ff"/>
+    </linearGradient>
+    <linearGradient id="gemBlue" x1="512" y1="490" x2="610" y2="620" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#bff7ff" stop-opacity=".88"/>
+      <stop offset="1" stop-color="#4fa8ee" stop-opacity=".76"/>
+    </linearGradient>
+    <radialGradient id="beadMint" cx=".32" cy=".25" r=".85">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset=".28" stop-color="#a0ffe7"/>
+      <stop offset="1" stop-color="#3dcdb9"/>
+    </radialGradient>
+    <radialGradient id="beadAqua" cx=".32" cy=".25" r=".85">
+      <stop offset="0" stop-color="#f4fffd"/>
+      <stop offset=".30" stop-color="#70ece1"/>
+      <stop offset="1" stop-color="#279ca6"/>
+    </radialGradient>
+    <radialGradient id="beadBlue" cx=".32" cy=".25" r=".85">
+      <stop offset="0" stop-color="#f1f8ff"/>
+      <stop offset=".30" stop-color="#8fcaff"/>
+      <stop offset="1" stop-color="#3e7ec5"/>
+    </radialGradient>
+    <filter id="outerShadow" x="-25%" y="-25%" width="150%" height="160%">
+      <feDropShadow dx="0" dy="26" stdDeviation="30" flood-color="#02090b" flood-opacity=".52"/>
     </filter>
-    <filter id="ringGlow" x="-40%" y="-40%" width="180%" height="180%">
-      <feGaussianBlur stdDeviation="16" result="blur"/>
+    <filter id="softGlow" x="-60%" y="-60%" width="220%" height="220%">
+      <feGaussianBlur stdDeviation="20" result="blur"/>
       <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
     </filter>
+    <filter id="beadGlow" x="-120%" y="-120%" width="340%" height="340%">
+      <feGaussianBlur stdDeviation="13" result="blur"/>
+      <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <clipPath id="squircleClip">
+      <rect x="72" y="72" width="880" height="880" rx="215"/>
+    </clipPath>
   </defs>
-  <rect x="72" y="72" width="880" height="880" rx="215" fill="url(#bg)" filter="url(#shadow)"/>
-  <rect x="73" y="73" width="878" height="878" rx="214" fill="url(#glow)"/>
-  <rect x="73" y="73" width="878" height="878" rx="214" fill="none" stroke="#a8f3d0" stroke-opacity=".16" stroke-width="4"/>
 
-  <circle cx="512" cy="470" r="196" fill="#0b1b16" fill-opacity=".72" stroke="#4a9778" stroke-opacity=".24" stroke-width="54"/>
-  <circle cx="512" cy="470" r="196" fill="none" stroke="url(#mint)" stroke-width="48" stroke-linecap="round" stroke-dasharray="908 324" transform="rotate(-82 512 470)" filter="url(#ringGlow)"/>
-  <path d="M512 342V470L614 532" fill="none" stroke="#e2fff1" stroke-width="44" stroke-linecap="round" stroke-linejoin="round"/>
-  <circle cx="512" cy="470" r="29" fill="#d8ffec"/>
+  <rect x="72" y="72" width="880" height="880" rx="215" fill="url(#body)" filter="url(#outerShadow)"/>
+  <g clip-path="url(#squircleClip)">
+    <rect x="72" y="72" width="880" height="880" fill="url(#auroraMint)"/>
+    <rect x="72" y="72" width="880" height="880" fill="url(#auroraBlue)"/>
+    <rect x="72" y="72" width="880" height="880" fill="url(#sheen)"/>
+    <ellipse cx="330" cy="182" rx="310" ry="86" fill="#e6fff8" opacity=".055" transform="rotate(-11 330 182)"/>
+    <ellipse cx="718" cy="842" rx="270" ry="92" fill="#7bcaff" opacity=".045" transform="rotate(-14 718 842)"/>
+  </g>
+  <rect x="74.5" y="74.5" width="875" height="875" rx="213" fill="none" stroke="url(#rim)" stroke-width="5"/>
 
-  <rect x="245" y="735" width="534" height="104" rx="52" fill="#1d4435" stroke="#8ae2bd" stroke-opacity=".32" stroke-width="4"/>
-  <circle cx="306" cy="787" r="15" fill="#78d9b1"/>
-  <path d="M354 787h118M500 787h81M609 787h82" stroke="#9adfc2" stroke-width="21" stroke-linecap="round"/>
-  <path d="M666 765l24 22-24 22M676 765l-24 22 24 22" fill="none" stroke="#78d9b1" stroke-width="12" stroke-linecap="round" stroke-linejoin="round" opacity=".78"/>
+  <!-- One glass lens: a progress arc for elapsed time, a yen mark for spend, and orbiting beads for tokens. -->
+  <circle cx="512" cy="512" r="276" fill="url(#lensFill)" stroke="url(#lensRim)" stroke-width="5"/>
+  <ellipse cx="416" cy="352" rx="142" ry="44" fill="#ecfff9" opacity=".14" transform="rotate(-26 416 352)"/>
+  <circle cx="512" cy="512" r="218" fill="none" stroke="#90efe0" stroke-opacity=".13" stroke-width="54"/>
+  <circle cx="512" cy="512" r="218" fill="none" stroke="url(#arc)" stroke-width="48" stroke-linecap="round" stroke-dasharray="900 470" transform="rotate(48 512 512)" filter="url(#softGlow)"/>
+  <circle cx="512" cy="512" r="218" fill="none" stroke="#f2fffb" stroke-opacity=".48" stroke-width="9" stroke-linecap="round" stroke-dasharray="900 470" transform="rotate(48 512 512)"/>
+
+  <!-- Three token beads continue the arc across the open segment. -->
+  <circle cx="658" cy="350" r="22" fill="url(#beadMint)" filter="url(#beadGlow)"/>
+  <circle cx="652" cy="344" r="6" fill="#ffffff" opacity=".72"/>
+  <circle cx="725" cy="467" r="18" fill="url(#beadAqua)" filter="url(#beadGlow)"/>
+  <circle cx="720" cy="462" r="5" fill="#ffffff" opacity=".68"/>
+  <circle cx="711" cy="601" r="15" fill="url(#beadBlue)" filter="url(#beadGlow)"/>
+  <circle cx="707" cy="597" r="4" fill="#ffffff" opacity=".64"/>
+
+  <!-- A faceted liquid-glass prism stands in for value and spend, without a currency glyph. -->
+  <path d="M512 356Q522 356 531 366L630 466Q644 482 629 497L527 626Q512 646 497 626L395 497Q380 482 394 466L493 366Q502 356 512 356Z" fill="url(#gem)" stroke="#f2fffb" stroke-opacity=".72" stroke-width="7" filter="url(#softGlow)"/>
+  <path d="M512 360L493 492H390L492 368Q502 358 512 360Z" fill="#ffffff" opacity=".40"/>
+  <path d="M512 360L634 490H532Z" fill="#d8fff5" opacity=".28"/>
+  <path d="M392 496H493L512 635L397 502Q388 490 392 496Z" fill="#ffffff" opacity=".14"/>
+  <path d="M631 494H532L512 635Z" fill="url(#gemBlue)" opacity=".72"/>
+  <path d="M493 492H532M512 360V635M394 494H630" fill="none" stroke="#ffffff" stroke-opacity=".42" stroke-width="5" stroke-linecap="round"/>
+  <path d="M404 484L497 375" fill="none" stroke="#ffffff" stroke-opacity=".66" stroke-width="8" stroke-linecap="round"/>
 </svg>

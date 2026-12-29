@@ -33,8 +33,10 @@ enum LensChrome {
         holder.addSubview(label)
         label.translatesAutoresizingMaskIntoConstraints = false
         NSLayoutConstraint.activate([
-            label.leadingAnchor.constraint(equalTo: holder.leadingAnchor, constant: 8),
-            label.trailingAnchor.constraint(equalTo: holder.trailingAnchor, constant: -8),
+            // Center the label's intrinsic size instead of stretching it edge-to-edge. NSTextField
+            // draws attributed glyphs from the label origin when no paragraph style is embedded;
+            // stretching left-aligned the timer text because its pill is wider than the glyphs.
+            label.centerXAnchor.constraint(equalTo: holder.centerXAnchor),
             // Do not pin the label's intrinsic 14 pt height to both vertical edges. That let
             // Auto Layout compress the 22 pt glass panel to 14 pt, leaving the capsule visually
             // thinner than the layout frame and clipping its Liquid Glass edge treatment.

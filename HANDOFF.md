@@ -1,6 +1,6 @@
 # Codex Lens 开发交接
 
-> 更新时间：2026-12-29。接手时先读本文件与 README，再以最新提交、测试和已安装应用的实际行为为准。上一版交接基线为 `aacc6a7`，当前发布版本为 v0.4.4。
+> 更新时间：2026-12-29。接手时先读本文件与 README，再以最新提交、测试和已安装应用的实际行为为准。上一版交接基线为 `aacc6a7`，当前发布版本为 v0.4.5。
 
 ## 一、产品边界
 
@@ -12,7 +12,7 @@
 - 坚持 Mac 优先、本地只读日志、低资源、不改 Codex 应用包或签名。
 - 用户计划以后扩展到 Windows 等平台，但明确要求先把 Mac 体验做好；当前不要把工程时间分给其他平台。
 
-## 二、v0.4.1–v0.4.4 已完成
+## 二、v0.4.1–v0.4.5 已完成
 
 ### 冷启动与内存
 
@@ -56,6 +56,15 @@
 - 实机 `CGWindowList` 复查：今日估算与上一轮结果窗口均为 `188×22`；截图见 `docs/assets/ui-glass-hud.jpg` 与 `docs/assets/ui-glass-receipt.jpg`，胶囊圆角、上下留白与文字覆盖完整。设置页最新截图为 `docs/assets/ui-glass-settings.jpg`。
 - 真实 CUA 点击“状态右侧”再回“固定位置”可正常持久化与恢复，选中辅助功能特征为 `selected`；滑杆 Increment／Decrement 仍能写回并恢复。临时偏好已清理，真实用户配置未改变。
 
+### v0.4.5 居中、固定轨道弹簧与新图标
+
+- 叠加文字仍有左偏的根因是 `NSTextField` 虽设置了 `alignment = .center`，但 attributed string 没嵌入段落样式；水平 leading／trailing 拉伸后字形从标签原点左绘。截图实测旧计时胶囊宽 200 px，文字左侧约 21 px、右侧约 42 px。现在只约束 `centerX`、`centerY`，保留标签固有宽度；实测修复后计时文字左右留白为 32／31–32 px（阈值 12–25），误差不超过 1 个 Retina 像素；结果条两侧同样约 31 px。
+- 选择器不再使用跨分支 `matchedGeometryEffect`。三项固定为 96 pt 宽、3 pt 间距，同一块玻璃指示片直接按 `index × 99 pt` 偏移，使用 response 0.42、damping 0.80、blend 0.16 的弹簧。连续点击会从当前 presentation 位置重新定向；文字位于指示片上层，不会出现 GlassEffectContainer 的 z-order 覆盖。
+- 用户明确要求图标不再像“表”，并去掉底部长条；随后又明确要求不使用货币符号。定稿中央是一枚多切面液态玻璃棱镜，呼应 Lens 品牌并抽象表达费用与价值；未闭合进度环表示用时，缺口中的三颗玻璃珠子从薄荷绿过渡到浅蓝表示 token 流入／输出。图标不包含货币符号、时钟指针或底部横条。
+- 图标源为 `Resources/AppIcon.svg`，`scripts/build-icon.sh` 用 `qlmanage` 渲染 1024 px 透明 PNG，再经 `sips` 生成 16–1024 px iconset，最后用 `iconutil` 输出 `Resources/AppIcon.icns`。1024、128、32、16 px 都已目检；README 预览图位于 `docs/assets/app-icon-glass.png`。
+- 最新居中截图：`docs/assets/ui-glass-timer.jpg`、`docs/assets/ui-glass-receipt.jpg`。最新版本号 v0.4.5、build 17。用户要求“每个会话显示不同内容”的改动明确后置，本轮没有改其数据逻辑。
+- 安装版 v0.4.5 普通启动前 5 秒累计 CPU 约 0.94 秒，两块玻璃胶囊可见时 footprint 约 41 MB；新图标 `.icns` 已随 `/Applications/Codex Lens.app` 替换并核对 SHA-256 一致。
+
 ### 插件入口
 
 `plugin/codex-lens/` 是官方格式的清单、图标与技能，用于查询本机估算、安装引导和 `--diagnose` 诊断。它 **不是** 实时窗口叠加的渲染器。
@@ -90,6 +99,7 @@
 | `notify-macos/` | 独立通知原型及独立测试 |
 | `plugin/codex-lens/` | Codex 查询／诊断入口 |
 | `scripts/build-app.sh` | universal release、ad-hoc 稳定标识签名、zip 与 SHA-256 |
+| `Resources/AppIcon.svg`、`scripts/build-icon.sh` | Liquid Glass 图标矢量源与 16–1024 px `.icns` 重建脚本 |
 
 ## 四、构建与验收
 

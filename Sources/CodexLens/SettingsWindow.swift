@@ -43,7 +43,9 @@ struct LensSettingsView: View {
     @ObservedObject var status: AppStatus
     let onAccessibility: () -> Void
     let onResetAccessibility: () -> Void
-    @Namespace private var placementNamespace
+
+    private let placementSegmentWidth: CGFloat = 96
+    private let placementSegmentSpacing: CGFloat = 3
 
     var body: some View {
         ZStack {
@@ -241,10 +243,16 @@ struct LensSettingsView: View {
     }
 
     private var placementControl: some View {
-        HStack(spacing: 3) {
-            placementButton("固定位置", value: "fixed")
-            placementButton("状态右侧", value: "inline")
-            placementButton("状态下方", value: "below")
+        ZStack(alignment: .leading) {
+            placementSelectionIndicator
+                .frame(width: placementSegmentWidth, height: 28)
+                .offset(x: CGFloat(placementIndex) * (placementSegmentWidth + placementSegmentSpacing))
+
+            HStack(spacing: placementSegmentSpacing) {
+                placementButton("固定位置", value: "fixed")
+                placementButton("状态右侧", value: "inline")
+                placementButton("状态下方", value: "below")
+            }
         }
         .padding(3)
         .frame(width: 300, height: 34)
@@ -255,9 +263,17 @@ struct LensSettingsView: View {
             Capsule().stroke(Color.white.opacity(0.10), lineWidth: 0.8)
         }
         .animation(
-            .spring(response: 0.34, dampingFraction: 0.78, blendDuration: 0.10),
-            value: settings.timerPlacement
+            .spring(response: 0.42, dampingFraction: 0.80, blendDuration: 0.16),
+            value: placementIndex
         )
+    }
+
+    private var placementIndex: Int {
+        switch settings.timerPlacement {
+        case "inline": return 1
+        case "below": return 2
+        default: return 0
+        }
     }
 
     private func placementButton(_ title: String, value: String) -> some View {
@@ -266,24 +282,16 @@ struct LensSettingsView: View {
             Text(title)
                 .font(.system(size: 11, weight: selected ? .semibold : .medium))
                 .foregroundStyle(selected ? Color.white : Color.lensMuted)
-                .frame(maxWidth: .infinity)
-                .frame(height: 28)
-                .background {
-                    if selected {
-                        placementSelectionIndicator
-                            .matchedGeometryEffect(id: "placementSelection", in: placementNamespace)
-                    }
-                }
+                .frame(width: placementSegmentWidth, height: 28)
+                .contentShape(Capsule())
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
 
-    @ViewBuilder
     private var placementSelectionIndicator: some View {
-        // This is one shared view moved by matchedGeometryEffect, not two exchanging
-        // backgrounds. Keeping it as a normal background also keeps the selected label above
-        // the glass; GlassEffectContainer promotes glass descendants above sibling text.
+        // One fixed-geometry indicator is animated by offset beneath all labels. This avoids
+        // cross-branch matched geometry jumps and keeps selected text above the glass.
         Capsule()
             .fill(
                 LinearGradient(
