@@ -23,8 +23,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         monitor.onChange = { [weak self] in
             guard let self else { return }
             self.updateToday(self.monitor.totalsForToday())
+            self.updateConversations()
         }
         updateToday(monitor.totalsForToday())
+        updateConversations()
         setupStatusItem()
         // Fixed-mode timing uses log-backed active turns plus cheap compositor bounds. Other
         // placements need Chromium's Accessibility tree from the start.
@@ -86,8 +88,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func tick() {
         monitor.refresh()
         updateToday(monitor.totalsForToday())
+        updateConversations()
         guard let codex = codexApplication(), !codex.isTerminated else {
             if status.codexRunning { status.codexRunning = false }
+            if status.currentConversationID != nil { status.currentConversationID = nil }
             lastConversationTitle = nil
             cachedSnapshot = nil
             overlays.hideAll()
@@ -129,6 +133,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             snapshot = fixedMode ? nil : cachedSnapshot
         }
         let thread = monitor.thread(matchingAXTitle: snapshot?.title)
+        if status.currentConversationID != thread?.id { status.currentConversationID = thread?.id }
         overlays.update(snapshot: snapshot, thread: thread, totals: status.today, settings: settings, codexIsFrontmost: frontmost)
         if statusItem?.menu?.item(withTag: 101)?.title != "Codex 已连接" { updateMenu(codexRunning: true) }
     }
@@ -197,6 +202,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func updateToday(_ totals: MoneyTotals) {
         guard status.today.tokens != totals.tokens || abs(status.today.costCNY - totals.costCNY) > 0.00000001 else { return }
         status.today = totals
+    }
+
+    private func updateConversations() {
+        let summaries = monitor.conversationSummaries()
+        if status.conversations != summaries { status.conversations = summaries }
     }
 
     @objc private func showSettings() {

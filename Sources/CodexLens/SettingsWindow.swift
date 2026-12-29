@@ -9,6 +9,8 @@ final class AppStatus: ObservableObject {
     @Published var today = MoneyTotals()
     @Published var message = ""
     @Published var customIconRevision = 0
+    @Published var conversations: [ConversationUsage] = []
+    @Published var currentConversationID: String?
 }
 
 private extension Color {
@@ -67,6 +69,7 @@ struct LensSettingsView: View {
                     overview
                     appearanceCard
                     unitsCard
+                    conversationCard
                     displayCard
                     footer
                 }
@@ -394,6 +397,59 @@ struct LensSettingsView: View {
             .contentShape(Rectangle())
     }
 
+    private var conversationCard: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            sectionTitle(
+                "对话累计",
+                subtitle: status.conversations.isEmpty ? "还没有可显示的用量记录" : "共 \(status.conversations.count) 个对话 · 按最近使用排序"
+            )
+            if status.conversations.isEmpty {
+                Text("完成任意一轮对话后，这里会显示该对话历史累计的费用与 token。")
+                    .font(.system(size: 10.5))
+                    .foregroundStyle(Color.lensMuted)
+                    .padding(.horizontal, 15)
+                    .padding(.bottom, 14)
+            } else {
+                ForEach(Array(status.conversations.enumerated()), id: \.element.id) { index, item in
+                    let isCurrent = status.currentConversationID == item.id
+                    HStack(spacing: 10) {
+                        Circle()
+                            .fill(isCurrent ? themeColor : Color.white.opacity(0.18))
+                            .frame(width: 7, height: 7)
+                            .shadow(color: isCurrent ? themeColor.opacity(0.55) : .clear, radius: 4)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(item.title)
+                                .font(.system(size: 11.5, weight: isCurrent ? .semibold : .medium))
+                                .foregroundStyle(Color.lensInk.opacity(isCurrent ? 1 : 0.86))
+                                .lineLimit(1)
+                                .truncationMode(.tail)
+                            if isCurrent {
+                                Text("当前对话")
+                                    .font(.system(size: 9, weight: .semibold))
+                                    .foregroundStyle(themeColor)
+                            }
+                        }
+                        Spacer(minLength: 12)
+                        VStack(alignment: .trailing, spacing: 1) {
+                            Text(LensFormat.cost(item.costCNY, unit: settings.costUnit))
+                                .font(.system(size: 11.5, weight: .semibold, design: .monospaced))
+                                .foregroundStyle(themeColor)
+                            Text(LensFormat.tokens(item.tokens, style: settings.tokenUnit) + " tokens")
+                                .font(.system(size: 10, weight: .medium, design: .monospaced))
+                                .foregroundStyle(Color.lensBlue.opacity(0.92))
+                        }
+                        .fixedSize(horizontal: true, vertical: false)
+                    }
+                    .padding(.horizontal, 15)
+                    .padding(.vertical, 9)
+                    .background(isCurrent ? themeColor.opacity(0.045) : Color.clear)
+                    if index < status.conversations.count - 1 { divider }
+                }
+            }
+        }
+        .lensGlassSurface(cornerRadius: 24, tint: themeColor.opacity(0.03))
+    }
+
     private var footer: some View {
         HStack(spacing: 8) {
             Text(footerStatus)
@@ -527,10 +583,7 @@ struct LensSettingsView: View {
                 .controlSize(.regular)
                 .frame(height: 24)
                 .tint(.blue)
-            Text(String(format: "%+.0f pt", value.wrappedValue))
-                .font(.system(size: 10, weight: .medium, design: .monospaced))
-                .foregroundStyle(Color.lensMuted)
-                .frame(width: 55, alignment: .trailing)
+            OffsetNumberInput(value: value, range: range)
         }
     }
 
@@ -574,6 +627,65 @@ struct LensSettingsView: View {
             .fill(Color.white.opacity(0.085))
             .frame(height: 1)
             .padding(.leading, 15)
+    }
+}
+
+private struct OffsetNumberInput: View {
+    @Binding var value: Double
+    let range: ClosedRange<Double>
+    @State private var draft: String
+    @FocusState private var focused: Bool
+
+    init(value: Binding<Double>, range: ClosedRange<Double>) {
+        self._value = value
+        self.range = range
+        self._draft = State(initialValue: Self.display(value.wrappedValue))
+    }
+
+    var body: some View {
+        HStack(spacing: 3) {
+            TextField("", text: $draft)
+                .textFieldStyle(.plain)
+                .font(.system(size: 10, weight: .medium, design: .monospaced))
+                .foregroundStyle(Color.lensInk)
+                .multilineTextAlignment(.trailing)
+                .frame(width: 38)
+                .focused($focused)
+                .onSubmit { commit() }
+                .onChange(of: focused) { isFocused in
+                    if isFocused {
+                        draft = String(Int(value.rounded()))
+                        DispatchQueue.main.async {
+                            NSApp.sendAction(#selector(NSText.selectAll(_:)), to: nil, from: nil)
+                        }
+                    } else {
+                        commit()
+                    }
+                }
+                .onChange(of: value) { newValue in
+                    if !focused { draft = Self.display(newValue) }
+                }
+                .accessibilityLabel("数值偏移")
+            Text("pt")
+                .font(.system(size: 9.5, weight: .medium))
+                .foregroundStyle(Color.lensMuted)
+        }
+        .padding(.horizontal, 8)
+        .frame(width: 72, height: 26)
+        .background { Capsule().fill(Color.black.opacity(0.22)) }
+        .overlay { Capsule().stroke(focused ? Color.white.opacity(0.30) : Color.white.opacity(0.10), lineWidth: 0.8) }
+        .contentShape(Capsule())
+        .onTapGesture { focused = true }
+    }
+
+    private func commit() {
+        let committed = OffsetInputParser.commit(draft, current: value, range: range)
+        value = committed
+        draft = Self.display(committed)
+    }
+
+    private static func display(_ value: Double) -> String {
+        String(format: "%+.0f", value.rounded())
     }
 }
 

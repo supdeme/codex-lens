@@ -100,6 +100,22 @@ public struct MoneyTotals {
     }
 }
 
+public struct ConversationUsage: Identifiable, Equatable {
+    public let id: String
+    public let title: String
+    public let costCNY: Double
+    public let tokens: Int
+    public let updatedAt: Date
+
+    public init(id: String, title: String, costCNY: Double, tokens: Int, updatedAt: Date) {
+        self.id = id
+        self.title = title
+        self.costCNY = costCNY
+        self.tokens = tokens
+        self.updatedAt = updatedAt
+    }
+}
+
 public enum TokenUnitStyle: String, CaseIterable {
     case compact
     case chinese

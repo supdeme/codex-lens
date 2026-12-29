@@ -74,6 +74,28 @@ final class OverlayController {
         }
         let screenMaxY = screen.frame.maxY
         let accent = ThemePalette(hex: settings.themeHex).nsColor
+        let hudLayout: (text: NSAttributedString, size: NSSize, rect: NSRect)? = settings.hudEnabled ? {
+            let text = hudText(totals, settings: settings, accent: accent)
+            let size = NSSize(width: ceil(text.size().width) + 20, height: 22)
+            let rect = NSRect(x: snapshot.window.maxX - 82 - size.width, y: snapshot.window.y + 10, width: size.width, height: size.height)
+            return (text, size, rect)
+        }() : nil
+
+        // Always stay on one title-bar row. The familiar centered position is kept while there
+        // is room; a wider receipt slides left just enough to preserve a fixed gap before today's
+        // estimate. This also keeps transparent text-only mode readable without a second line.
+        let placeFixedCapsule: (NSRect) -> NSRect = { preferred in
+            var candidate = preferred
+            if let hud = hudLayout {
+                let maxOriginX = hud.rect.minX - 12 - candidate.width
+                if candidate.maxX + 12 > hud.rect.minX {
+                    candidate.origin.x = max(snapshot.window.x + 24, maxOriginX)
+                }
+            } else {
+                candidate.origin.x = max(snapshot.window.x + 24, min(candidate.origin.x, snapshot.window.maxX - 24 - candidate.width))
+            }
+            return candidate
+        }
 
         // Live elapsed timer, drawn as quiet metadata immediately after the native status.
         // Fixed mode belongs to the active turn, not to a transient status widget. Codex briefly
@@ -116,12 +138,13 @@ final class OverlayController {
                 baseX = snapshot.window.x + 620
                 baseY = snapshot.window.maxY - 178
             }
-            let rect = NSRect(
+            let preferredRect = NSRect(
                 x: baseX + CGFloat(settings.timerOffsetX),
                 y: baseY + CGFloat(settings.timerOffsetY),
                 width: size.width,
                 height: size.height
             )
+            let rect = settings.timerPlacement == "fixed" ? placeFixedCapsule(preferredRect) : preferredRect
             timerPanel.relativeAX = CGPoint(x: rect.minX - snapshot.window.x, y: rect.minY - snapshot.window.y)
             timerPanel.set(text, size: size, axRect: rect, screenMaxY: screenMaxY, showsBackdrop: settings.overlayGlassBackgroundEnabled, glassTransparency: settings.glassTransparency)
         } else if thread?.activeTurn == nil, settings.completedBadgesEnabled,
@@ -142,7 +165,8 @@ final class OverlayController {
                 text.append(NSAttributedString(string: LensFormat.duration(duration, style: settings.durationStyle), attributes: [.font: NSFont.monospacedDigitSystemFont(ofSize: 11, weight: .semibold), .foregroundColor: quiet.withAlphaComponent(0.96)]))
             }
             let size = NSSize(width: ceil(text.size().width) + 30, height: 22)
-            let rect = NSRect(x: snapshot.window.maxX - 450 - size.width / 2 + CGFloat(settings.timerOffsetX), y: snapshot.window.y + 10 + CGFloat(settings.timerOffsetY), width: size.width, height: size.height)
+            let preferredRect = NSRect(x: snapshot.window.maxX - 450 - size.width / 2 + CGFloat(settings.timerOffsetX), y: snapshot.window.y + 10 + CGFloat(settings.timerOffsetY), width: size.width, height: size.height)
+            let rect = placeFixedCapsule(preferredRect)
             timerPanel.relativeAX = CGPoint(x: rect.minX - snapshot.window.x, y: rect.minY - snapshot.window.y)
             timerPanel.set(text, size: size, axRect: rect, screenMaxY: screenMaxY, showsBackdrop: settings.overlayGlassBackgroundEnabled, glassTransparency: settings.glassTransparency)
         } else {
@@ -183,12 +207,9 @@ final class OverlayController {
         }
 
         // A quiet account strip in the otherwise empty right side of the toolbar.
-        if settings.hudEnabled {
-            let text = hudText(totals, settings: settings, accent: accent)
-            let size = NSSize(width: ceil(text.size().width) + 20, height: 22)
-            let rect = NSRect(x: snapshot.window.maxX - 82 - size.width, y: snapshot.window.y + 10, width: size.width, height: size.height)
-            hudPanel.relativeAX = CGPoint(x: rect.minX - snapshot.window.x, y: rect.minY - snapshot.window.y)
-            hudPanel.set(text, size: size, axRect: rect, screenMaxY: screenMaxY, showsBackdrop: settings.overlayGlassBackgroundEnabled, glassTransparency: settings.glassTransparency)
+        if let hud = hudLayout {
+            hudPanel.relativeAX = CGPoint(x: hud.rect.minX - snapshot.window.x, y: hud.rect.minY - snapshot.window.y)
+            hudPanel.set(hud.text, size: hud.size, axRect: hud.rect, screenMaxY: screenMaxY, showsBackdrop: settings.overlayGlassBackgroundEnabled, glassTransparency: settings.glassTransparency)
         } else {
             hudPanel.orderOut(nil)
         }

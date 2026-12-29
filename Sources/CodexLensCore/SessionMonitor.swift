@@ -21,6 +21,13 @@ public final class SessionMonitor {
         public var activeTurn: TurnRecord? {
             turnOrder.compactMap { turns[$0] }.last(where: { !$0.completed })
         }
+
+        public var totalUsage: MoneyTotals {
+            turns.values.reduce(into: MoneyTotals()) { result, turn in
+                result.costCNY += turn.costCNY
+                result.tokens += turn.usage.total
+            }
+        }
     }
 
     private struct FileCursor {
@@ -105,6 +112,20 @@ public final class SessionMonitor {
             }
         }
         return result
+    }
+
+    public func conversationSummaries() -> [ConversationUsage] {
+        threads.values.compactMap { thread in
+            let total = thread.totalUsage
+            guard total.costCNY > 0 || total.tokens > 0 else { return nil }
+            return ConversationUsage(
+                id: thread.id,
+                title: thread.title,
+                costCNY: total.costCNY,
+                tokens: total.tokens,
+                updatedAt: thread.updatedAt
+            )
+        }.sorted { $0.updatedAt > $1.updatedAt }
     }
 
     public static func dayKey(_ date: Date) -> String {

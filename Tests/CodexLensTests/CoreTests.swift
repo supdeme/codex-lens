@@ -56,6 +56,17 @@ final class CoreTests: XCTestCase {
         XCTAssertEqual(ThemePalette(hex: "not-a-color").hex, ThemePalette.mint.hex)
     }
 
+    func testOffsetInputAcceptsSignedNumbersRoundsAndClamps() {
+        let range = -120.0...160.0
+        XCTAssertEqual(OffsetInputParser.commit("42", current: 0, range: range), 42)
+        XCTAssertEqual(OffsetInputParser.commit("+12", current: 0, range: range), 12)
+        XCTAssertEqual(OffsetInputParser.commit("-120", current: 0, range: range), -120)
+        XCTAssertEqual(OffsetInputParser.commit("999", current: 5, range: range), 160)
+        XCTAssertEqual(OffsetInputParser.commit("-999", current: 5, range: range), -120)
+        XCTAssertEqual(OffsetInputParser.commit("12.6", current: 0, range: range), 13)
+        XCTAssertEqual(OffsetInputParser.commit("abc", current: 7, range: range), 7)
+    }
+
     func testCustomIconNormalizationProducesA1024RoundedTransparentPNG() throws {
         let sourceRep = try XCTUnwrap(NSBitmapImageRep(
             bitmapDataPlanes: nil, pixelsWide: 32, pixelsHigh: 32,
@@ -215,6 +226,12 @@ final class CoreTests: XCTestCase {
         XCTAssertEqual(beta.completedTurns.last?.durationMs, 240_000)
         XCTAssertNil(monitor.thread(matchingAXTitle: "未索引的新对话"))
         XCTAssertEqual(monitor.totalsForToday().tokens, 3_000)
+        let summaries = monitor.conversationSummaries()
+        XCTAssertEqual(summaries.count, 2)
+        XCTAssertEqual(summaries.first(where: { $0.id == "alpha" })?.tokens, 1_000)
+        XCTAssertEqual(summaries.first(where: { $0.id == "alpha" })?.title, "Alpha 对话")
+        XCTAssertEqual(summaries.first(where: { $0.id == "beta" })?.tokens, 2_000)
+        XCTAssertEqual(summaries.reduce(0) { $0 + $1.tokens }, 3_000)
     }
 
     func testAppSettingsRoundTripsDisplayChoicesAndLeavesLegacyKeysUntouched() throws {
